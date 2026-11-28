@@ -50,7 +50,7 @@
                             <form action="{{ route('users.destroy', $usuario->id) }}"
                                   method="POST"
                                   style="display:inline;"
-                                  onsubmit="return confirm('¿Estás seguro de eliminar a {{ $usuario->name }}?');">
+                                  data-confirm="¿Estás seguro de eliminar a {{ $usuario->name }}?">
                                 @csrf
                                 @method('DELETE')
                                 <button type="submit" class="btn btn-danger btn-sm" title="Eliminar">

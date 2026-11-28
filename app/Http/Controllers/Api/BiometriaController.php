@@ -66,6 +66,15 @@ class BiometriaController extends Controller
         // que quien opera el agente sepa exactamente qué falta cargar.
         $cliente = Cliente::with('persona')->findOrFail($data['id_cliente']);
 
+        // Mismo criterio de sede que sincronizar(): sin restricciones, o
+        // autorizado en la sede de ESTE agente.
+        $sedes = DB::table('cliente_sede')->where('id_cliente', $cliente->id_cliente)->pluck('id_sede');
+        $idSedeAgente = (int) $request->attributes->get('agentToken')->id_sede;
+
+        if ($sedes->isNotEmpty() && ! $sedes->contains(fn ($id) => (int) $id === $idSedeAgente)) {
+            return response()->json(['message' => 'El cliente no tiene acceso a la sede de este agente.'], 403);
+        }
+
         if (!$cliente->consentimiento_huella_en) {
             return response()->json([
                 'message' => 'El cliente no tiene consentimiento de huella registrado. Cargalo desde su ficha en el panel antes de enrolar.',

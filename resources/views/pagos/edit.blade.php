@@ -60,7 +60,7 @@
 
                             <div class="col-md-6">
                                 <label for="monto" class="form-label fw-bold text-dark dark-text-white">Monto</label>
-                                <input type="number" step="0.01" name="monto" id="monto" class="form-control" value="{{ $pago->monto }}" required>
+                                <input type="number" step="0.01" name="monto" id="monto" class="form-control" value="{{ $pago->monto }}" required @readonly(! Auth::user()->hasRole('Administrador'))>
                             </div>
 
                             {{-- La fecha del pago no se edita: se conserva la del registro --}}
@@ -133,7 +133,8 @@
 <script>
 document.getElementById('id_membresia').addEventListener('change', function() {
     const precio = this.options[this.selectedIndex].getAttribute('data-precio');
-    document.getElementById('monto').value = precio || '';
+    const monto = document.getElementById('monto');
+    if (!monto.readOnly) monto.value = precio || '';
 });
 
 document.getElementById('metodo_pago').addEventListener('change', function() {

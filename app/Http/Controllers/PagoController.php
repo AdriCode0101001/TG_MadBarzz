@@ -211,12 +211,8 @@ public function index(Request $request)
         // en qué sede se registre el pago (mismo criterio que membresiaMasReciente).
         $cliente   = Cliente::withoutGlobalScope(SedeScope::class)->findOrFail($request->id_cliente);
 
-        // Fechas y precio SIEMPRE calculados en el servidor (igual que en la
-        // asignación de membresías): se ignora cualquier valor manipulado.
-        // Si el cliente ya tiene una membresía vigente, la nueva se ACUMULA a
-        // partir del fin de aquella (sin día de regalo); si no, arranca hoy con
-        // regalo. La decisión es del servidor, no del formulario.
-        $fechas      = $servicio->calcularFechasSegunCliente($membresia, $cliente);
+        // Precio SIEMPRE calculado en el servidor: se ignora cualquier valor
+        // manipulado.
         $precioFinal = $servicio->precioFinal($membresia, $descuento);
 
         // Sin monto_pagado en el envío: es el pago completo de siempre. Si
@@ -234,7 +230,8 @@ public function index(Request $request)
 
         $request->validate(array_merge(
             [
-                'monto_pagado' => ['nullable', 'numeric', function ($attribute, $value, $fail) use ($precioFinal) {
+                // decimal:0,2: "0.001" pasaba como > 0 y se guardaba 0,00.
+                'monto_pagado' => ['bail', 'nullable', 'numeric', 'decimal:0,2', function ($attribute, $value, $fail) use ($precioFinal) {
                     if ((float) $value <= 0) {
                         $fail('El monto pagado debe ser mayor a 0.');
                     } elseif ((float) $value > $precioFinal) {
@@ -255,7 +252,15 @@ public function index(Request $request)
             ? $request->file('imagen_qr')->store('qrs', 'privado')
             : null;
 
-        DB::transaction(function () use ($request, $membresia, $descuento, $fechas, $precioFinal, $rutaImagen, $montoPagado, $esPagoParcial) {
+        DB::transaction(function () use ($request, $servicio, $cliente, $membresia, $descuento, $precioFinal, $rutaImagen, $montoPagado, $esPagoParcial) {
+            // Bloquea al cliente: dos registros simultáneos se hacen en fila.
+            Cliente::withoutGlobalScopes()->whereKey($cliente->id_cliente)->lockForUpdate()->first();
+
+            // Fechas calculadas en el servidor y DENTRO del bloqueo. Si ya
+            // tiene una membresía vigente, la nueva se ACUMULA a partir de su
+            // fin (sin día de regalo); si no, arranca hoy con regalo.
+            $fechas = $servicio->calcularFechasSegunCliente($membresia, $cliente);
+
             $membresiaCliente = MembresiaCliente::create([
                 'id_cliente'          => $request->id_cliente,
                 'id_membresia'        => $membresia->id_membresia,
@@ -325,25 +330,47 @@ public function index(Request $request)
             ? $request->file('imagen_qr')->store('qrs', 'privado')
             : null;
 
-        DB::transaction(function () use ($request, $membresiaCliente, $rutaImagen) {
+        $cobrado = DB::transaction(function () use ($request, $membresiaCliente, $rutaImagen) {
+            // Se vuelve a leer CON bloqueo: la comprobación de arriba puede
+            // estar vieja si llegó otra petición al mismo tiempo.
+            $actual = MembresiaCliente::withoutGlobalScopes()
+                ->whereKey($membresiaCliente->id)
+                ->lockForUpdate()
+                ->first();
+
+            if (! $actual || ! $actual->tieneSaldoPendiente()) {
+                return false;
+            }
+
             Pago::create([
-                'id_cliente'           => $membresiaCliente->id_cliente,
-                'id_membresia'         => $membresiaCliente->id_membresia,
-                'id_membresia_cliente' => $membresiaCliente->id,
-                'monto'                => $membresiaCliente->saldo_pendiente, // exacto, decide el servidor
+                'id_cliente'           => $actual->id_cliente,
+                'id_membresia'         => $actual->id_membresia,
+                'id_membresia_cliente' => $actual->id,
+                'monto'                => $actual->saldo_pendiente, // exacto, decide el servidor
                 'fecha_pago'           => now()->toDateString(),
                 'metodo_pago'          => $request->metodo_pago,
                 'observaciones'        => $request->observaciones,
                 'imagen_qr'            => $rutaImagen,
             ]);
 
-            $membresiaCliente->update([
+            $actual->update([
                 'saldo_pendiente' => 0,
                 'estado'          => MembresiaCliente::ESTADO_ACTIVA,
                 // fecha_fin: SIN TOCAR — el diseño ya definió que los días
                 // suspendida se pierden, la fecha original no se recalcula.
             ]);
+
+            return true;
         });
+
+        if (! $cobrado) {
+            if ($rutaImagen) {
+                Storage::disk('privado')->delete($rutaImagen);
+            }
+
+            return redirect()->route('pagos.index')
+                ->with('error', 'Esta membresía no tiene saldo pendiente.');
+        }
 
         return redirect()->route('pagos.index')
             ->with('success', 'Saldo pagado. La membresía quedó activa.');
@@ -413,13 +440,26 @@ public function edit($id)
         $validated = $request->validate([
             'id_cliente'    => 'required|exists:clientes,id_cliente',
             'id_membresia'  => 'required|exists:membresias,id_membresia',
-            'monto'         => 'required|numeric|min:0',
+            'monto'         => 'bail|required|numeric|decimal:0,2|gt:0',
             // La fecha del pago no se edita: se conserva la del registro original.
             // Métodos: solo Efectivo y QR (los históricos con transferencia no se tocan).
             'metodo_pago'   => 'required|in:efectivo,QR',
             'observaciones' => 'nullable|string',
             'imagen_qr'     => 'nullable|image|mimes:jpeg,png,jpg|max:2048',
         ]);
+
+        // Un pago ligado a una membresía no cambia de cliente ni de plan.
+        if ($pago->id_membresia_cliente
+            && ((int) $validated['id_cliente'] !== (int) $pago->id_cliente
+                || (int) $validated['id_membresia'] !== (int) $pago->id_membresia)) {
+            return back()->withErrors(['id_cliente' => 'Este pago pertenece a una membresía: no se puede cambiar su cliente ni su plan.']);
+        }
+
+        // El monto cobrado solo lo corrige el Administrador.
+        if (! $request->user()->hasRole('Administrador')
+            && round((float) $validated['monto'], 2) !== round((float) $pago->monto, 2)) {
+            return back()->withErrors(['monto' => 'Solo el Administrador puede cambiar el monto de un pago.']);
+        }
 
         if ($request->hasFile('imagen_qr')) {
             if ($pago->imagen_qr) {

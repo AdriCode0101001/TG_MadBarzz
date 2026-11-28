@@ -1,0 +1,14 @@
+# Red de seguridad para Apache (XAMPP): si el proyecto queda dentro de la
+# carpeta web, TODO se redirige a public/. Así .env, .git, backups, logs y
+# volcados SQL no se pueden descargar. Lo correcto en producción sigue siendo
+# apuntar el DocumentRoot a public/.
+Options -Indexes
+
+<IfModule mod_rewrite.c>
+    RewriteEngine On
+    RewriteRule ^(.*)$ public/$1 [L]
+</IfModule>
+
+<IfModule !mod_rewrite.c>
+    Require all denied
+</IfModule>

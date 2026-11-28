@@ -113,7 +113,11 @@ public function index(Request $request)
 
             'nivel_acceso'    => 'required|in:superadmin,gestion,finanzas',
             'area_responsable' => 'required|string|max:255',
-            'estado'          => 'required|in:activo,inactivo',
+            'estado'          => ['required', 'in:activo,inactivo', function ($attr, $valor, $fail) use ($administrador) {
+                if ($valor === 'inactivo' && $administrador->id_usuario === auth()->id()) {
+                    $fail('No podés desactivar tu propia cuenta.');
+                }
+            }],
 
             // Opcional: cambiar la contraseña desde la edición. Sin
             // 'confirmed': este formulario tiene un solo input de
@@ -146,11 +150,16 @@ public function index(Request $request)
         return redirect()->route('administradores.index')->with('success', 'Administrador actualizado correctamente.');
     }
 
-    public function destroy($id)
+    public function destroy($id, \App\Services\BajaPersonalService $baja)
     {
         $administrador = Administrador::findOrFail($id);
-        $administrador->deleted_at = now(); // marca como eliminado
-        $administrador->save();
+
+        if ($administrador->id_usuario === auth()->id()) {
+            return back()->with('error', 'No podés eliminar tu propia cuenta.');
+        }
+
+        // Eliminación lógica de la ficha y de su cuenta de acceso.
+        $baja->darDeBaja($administrador);
 
         return redirect()->route('administradores.index')->with('success', 'Administrador eliminado correctamente.');
     }

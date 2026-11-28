@@ -14,6 +14,11 @@ class Clientes70Seeder extends Seeder
 {
     public function run()
     {
+        // Cuentas de demo con contraseñas conocidas: jamás en producción.
+        if (app()->environment('production')) {
+            throw new \RuntimeException('Seeder de demo: no se puede ejecutar en producción.');
+        }
+
         $faker = \Faker\Factory::create('es_ES'); // nombres en español
         // Si quieres especificar otro locale: 'es_PE' o 'es_MX'
 

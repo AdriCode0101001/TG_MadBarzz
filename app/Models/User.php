@@ -81,12 +81,58 @@ class User extends Authenticatable implements FilamentUser, MustVerifyEmail
         return strcasecmp($this->rol->nombre ?? '', $nombre) === 0;
     }
 
+    /** Rol de personal => modelo de su ficha. */
+    private const FICHAS_PERSONAL = [
+        'administrador' => Administrador::class,
+        'recepcionista' => Recepcionista::class,
+        'entrenador'    => Entrenador::class,
+    ];
+
+    /**
+     * false si es personal cuya ficha fue eliminada o está "inactivo". Una
+     * cuenta sin ficha (creada desde "Usuarios del Sistema") sigue habilitada.
+     */
+    public function estaHabilitado(): bool
+    {
+        $modelo = self::FICHAS_PERSONAL[mb_strtolower($this->rol->nombre ?? '')] ?? null;
+
+        if ($modelo === null) {
+            return true;
+        }
+
+        $fichas = $modelo::withoutGlobalScopes()
+            ->where('id_usuario', $this->id)
+            ->get(['estado', 'deleted_at']);
+
+        return $fichas->isEmpty()
+            || $fichas->contains(fn ($f) => $f->deleted_at === null && $f->estado !== 'inactivo');
+    }
+
+    protected static function booted(): void
+    {
+        // Cambio de contraseña (por quien sea): se revocan los tokens de la
+        // app móvil y queda constancia en la bitácora (nunca el valor).
+        static::updated(function (User $user) {
+            if (! $user->wasChanged('password')) {
+                return;
+            }
+
+            $user->tokens()->delete();
+
+            activity()
+                ->performedOn($user)
+                ->event('password')
+                ->withProperties(['ip' => request()->ip()])
+                ->log('Contraseña cambiada');
+        });
+    }
+
     /**
      * El panel Filament (estadísticas) es exclusivo del Administrador.
      */
     public function canAccessPanel(Panel $panel): bool
     {
-        return $this->hasRole('Administrador');
+        return $this->hasRole('Administrador') && $this->estaHabilitado();
     }
 
     /**

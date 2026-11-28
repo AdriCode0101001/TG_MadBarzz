@@ -147,13 +147,14 @@ public function index(Request $request)
         return redirect()->route('recepcionistas.index')->with('success', 'Recepcionista actualizado correctamente.');
     }
 
-        public function destroy($id)
-        {
-            $recepcionista = Recepcionista::findOrFail($id);
-            $recepcionista->deleted_at = now(); // marca como eliminado
-            $recepcionista->save();
+    public function destroy($id, \App\Services\BajaPersonalService $baja)
+    {
+        $recepcionista = Recepcionista::findOrFail($id);
 
-            return redirect()->route('recepcionistas.index')->with('success', 'Recepcionista eliminado correctamente.');
+        // Eliminación lógica de la ficha y de su cuenta de acceso.
+        $baja->darDeBaja($recepcionista);
+
+        return redirect()->route('recepcionistas.index')->with('success', 'Recepcionista eliminado correctamente.');
         }
 
 

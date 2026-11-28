@@ -3,6 +3,9 @@
 namespace App\Services;
 
 use App\Models\LoginLockout;
+use App\Support\Redactor;
+use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Str;
 
@@ -82,6 +85,7 @@ class LoginLockoutService
             $registro->locked_until = now()->addSeconds($segundos);
 
             RateLimiter::hit($this->throttleKey($login, $ip), $segundos);
+            $this->avisarBloqueo($login, $ip, $registro->attempts);
         }
 
         $registro->save();
@@ -115,6 +119,25 @@ class LoginLockoutService
         RateLimiter::clear($this->throttleKey($registro->login, $registro->ip));
 
         $registro->delete();
+    }
+
+    private function avisarBloqueo(string $login, string $ip, int $intentos): void
+    {
+        $texto = 'Cuenta bloqueada por intentos fallidos: '.Redactor::enmascarar($login)
+            ." desde {$ip} ({$intentos} intentos).";
+
+        Log::channel('seguridad')->warning($texto);
+
+        if (! $destino = config('security.alert_email')) {
+            return;
+        }
+
+        try {
+            Mail::raw($texto, fn ($m) => $m->to($destino)->subject('Alerta de seguridad - MadBarzz'));
+        } catch (\Throwable $e) {
+            // Un correo caído nunca debe romper el login.
+            Log::channel('seguridad')->error('No se pudo enviar la alerta: '.$e->getMessage());
+        }
     }
 
     private function normalizarLogin(string $login): string

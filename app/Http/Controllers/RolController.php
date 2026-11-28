@@ -34,7 +34,7 @@ class RolController extends Controller
             'nombre' => 'required|string|max:100',
         ]);
 
-        Rol::create($request->all());
+        Rol::create($request->only('nombre'));
 
         return redirect()->route('roles.index')->with('success', 'Rol creado exitosamente');
     }
@@ -67,7 +67,7 @@ class RolController extends Controller
         ]);
 
         $rol = Rol::findOrFail($id);
-        $rol->update($request->all());
+        $rol->update($request->only('nombre'));
 
         return redirect()->route('roles.index')->with('success', 'Rol actualizado exitosamente');
     }

@@ -3,6 +3,10 @@
 namespace App\Providers;
 
 use Illuminate\Support\ServiceProvider;
+use Illuminate\Auth\Events\Failed;
+use Illuminate\Auth\Events\Login;
+use Illuminate\Auth\Events\PasswordReset;
+use Illuminate\Support\Facades\Event;
    use App\Services\WhatsappService;
 use App\Models\Administrador;
 use Illuminate\Support\Facades\URL;
@@ -25,6 +29,11 @@ class AppServiceProvider extends ServiceProvider
 
     public function boot()
     {
+        $seguridad = \App\Listeners\RegistrarEventosDeSeguridad::class;
+        Event::listen(Login::class, [$seguridad, 'entrada']);
+        Event::listen(Failed::class, [$seguridad, 'fallo']);
+        Event::listen(PasswordReset::class, [$seguridad, 'restablecimiento']);
+
         // Forzar HTTPS en producción (usa config(), no env())
         if (config('app.env') === 'production') {
             URL::forceScheme('https');

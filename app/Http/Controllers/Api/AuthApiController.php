@@ -42,7 +42,9 @@ class AuthApiController extends Controller
             ], 429)->header('Retry-After', (string) $segundos);
         }
 
-        if (!Auth::attempt(['email' => $login, 'password' => $request->string('password')->toString()])) {
+        $credenciales = ['email' => $login, 'password' => $request->string('password')->toString()];
+
+        if (!Auth::attemptWhen($credenciales, fn ($user) => $user->estaHabilitado())) {
             $lockout->registrarFallo($login, $ip);
 
             return response()->json(['message' => 'Credenciales incorrectas.'], 401);

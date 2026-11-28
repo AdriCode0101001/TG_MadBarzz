@@ -13,6 +13,12 @@
        El layout inyecta window.MB_FLASH con success/error/warning/info y la
        lista de errores de validación. Aquí los mostramos como toasts.
     ---------------------------------------------------------------- */
+    function escaparHtml(texto) {
+        var d = document.createElement('div');
+        d.textContent = texto == null ? '' : texto;
+        return d.innerHTML;
+    }
+
     function initToasts() {
         if (typeof toastr === 'undefined') return;
         toastr.options = {
@@ -22,7 +28,9 @@
             positionClass: 'toast-top-right',
             timeOut: 4500,
             extendedTimeOut: 1500,
-            preventDuplicates: true
+            preventDuplicates: true,
+            // Los mensajes pueden contener datos escritos por usuarios.
+            escapeHtml: true
         };
         var f = window.MB_FLASH || {};
         if (f.success) toastr.success(f.success, '¡Listo!');
@@ -32,7 +40,7 @@
         if (f.status)  toastr.success(f.status);
         if (Array.isArray(f.errors) && f.errors.length) {
             toastr.error(
-                f.errors.map(function (e) { return '• ' + e; }).join('<br>'),
+                f.errors.map(function (e) { return '• ' + escaparHtml(e); }).join('<br>'),
                 'Revisa el formulario',
                 { timeOut: 8000, escapeHtml: false }
             );

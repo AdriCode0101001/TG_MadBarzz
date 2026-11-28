@@ -32,6 +32,17 @@ class AsistenciaService
      */
     public function registrarEntrada(Cliente $cliente, int $idSede, ?Carbon $fechaHora = null): array
     {
+        // Comprobar y guardar con el cliente bloqueado: dos lecturas
+        // simultáneas no pueden marcar dos veces.
+        return DB::transaction(function () use ($cliente, $idSede, $fechaHora) {
+            Cliente::withoutGlobalScopes()->whereKey($cliente->id_cliente)->lockForUpdate()->first();
+
+            return $this->validarYRegistrar($cliente, $idSede, $fechaHora);
+        });
+    }
+
+    private function validarYRegistrar(Cliente $cliente, int $idSede, ?Carbon $fechaHora): array
+    {
         $ventana = (int) config('biometria.ventana_duplicado_minutos', 5);
 
         if ($cliente->estado !== 'activo') {

@@ -22,22 +22,31 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->alias([
             'role'        => EnsureRole::class,
             'agent.token' => AgentTokenMiddleware::class,
+            'cuenta.activa' => \App\Http\Middleware\EnsureCuentaActiva::class,
         ]);
 
         // Arma `telefono` desde los campos del selector de país en el servidor
         // (los formularios de personas/clientes/personal ya no dependen de JS)
         $middleware->web(append: [
+            \App\Http\Middleware\EnsureCuentaActiva::class,
             NormalizarTelefono::class,
             \App\Http\Middleware\SecurityHeaders::class,
         ]);
 
-        // Confía en el proxy local (túneles como Cloudflare/ngrok, o un
-        // reverse proxy en producción) para que Laravel respete el header
-        // X-Forwarded-Proto y genere URLs https:// en asset()/route()/etc.
-        // Sin esto, detrás de un túnel HTTPS -> artisan serve HTTP, la app
-        // sigue generando enlaces http:// y el navegador los bloquea como
-        // contenido mixto: CSS/JS no cargan y la página se ve rota.
-        $middleware->trustProxies(at: '*');
+        // Solo se confía en los proxies listados en config/trustedproxy.php
+        // (por defecto, el túnel local). NUNCA '*': cualquiera podría falsear
+        // su IP (saltándose el bloqueo de login) con X-Forwarded-For. Tampoco
+        // se aceptan X-Forwarded-Host/Prefix: permitían apuntar el enlace de
+        // recuperación de contraseña a un dominio ajeno.
+        $middleware->trustProxies(
+            headers: Request::HEADER_X_FORWARDED_FOR
+                | Request::HEADER_X_FORWARDED_PORT
+                | Request::HEADER_X_FORWARDED_PROTO,
+        );
+
+        // Fuera de local/tests, solo se atiende el dominio de APP_URL (y sus
+        // subdominios): evita falsear la cabecera Host.
+        $middleware->trustHosts();
     })
     ->withExceptions(function (Exceptions $exceptions) {
         //

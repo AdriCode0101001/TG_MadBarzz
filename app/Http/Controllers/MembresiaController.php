@@ -25,7 +25,7 @@ class MembresiaController extends Controller
             'precio' => 'required|numeric|gt:0',
         ]);
 
-        Membresia::create($request->all());
+        Membresia::create($request->only(['tipo_membresia', 'precio']));
 
         return redirect()->route('membresias.index')->with('success', 'Membresía creada correctamente.');
     }
@@ -44,7 +44,7 @@ class MembresiaController extends Controller
         ]);
 
         $membresia = Membresia::findOrFail($id);
-        $membresia->update($request->all());
+        $membresia->update($request->only(['tipo_membresia', 'precio']));
 
         return redirect()->route('membresias.index')->with('success', 'Membresía actualizada correctamente.');
     }

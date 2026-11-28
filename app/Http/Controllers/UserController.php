@@ -127,6 +127,12 @@ public function index(Request $request)
     public function destroy($id)
     {
         $usuario = User::findOrFail($id);
+
+        if ($usuario->id === auth()->id()) {
+            return back()->with('error', 'No podés eliminar tu propia cuenta.');
+        }
+
+        $usuario->tokens()->delete();
         $usuario->delete();
 
 
@@ -135,10 +141,22 @@ public function index(Request $request)
 
     /**
      * Sirve la foto de perfil del usuario desde el disco privado.
-     * La ruta ya tiene middleware auth, así que solo usuarios logueados acceden.
+     * Cada uno ve la suya; el personal ve todas; las de entrenadores son
+     * visibles para cualquiera (ya son públicas en la home).
      */
     public function foto(User $user)
     {
+        $quien = auth()->user();
+
+        abort_unless(
+            $quien->id === $user->id
+                || $quien->hasRole('Administrador')
+                || $quien->hasRole('Recepcionista')
+                || $quien->hasRole('Entrenador')
+                || $user->hasRole('Entrenador'),
+            403
+        );
+
         $foto = $user->foto;
 
         abort_unless($foto && Storage::disk('privado')->exists($foto), 404);

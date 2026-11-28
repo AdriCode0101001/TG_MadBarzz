@@ -50,7 +50,8 @@ return [
     |
     */
 
-    'expiration' => null,
+    // En minutos (30 días por defecto): un token robado no vive para siempre.
+    'expiration' => (int) env('SANCTUM_EXPIRATION', 43200),
 
     /*
     |--------------------------------------------------------------------------

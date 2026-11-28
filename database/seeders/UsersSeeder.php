@@ -15,6 +15,11 @@ class UsersSeeder extends Seeder
      */
     public function run(): void
     {
+        // Cuentas de demo con contraseñas conocidas: jamás en producción.
+        if (app()->environment('production')) {
+            throw new \RuntimeException('Seeder de demo: no se puede ejecutar en producción.');
+        }
+
         // Obtener los roles desde la tabla 'roles'
         $roles = DB::table('roles')->pluck('id', 'nombre');
 

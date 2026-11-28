@@ -48,9 +48,8 @@ class PromocionController extends Controller
 
         // Subida de imagen
         if ($request->hasFile('imagen')) {
-            $filename = time().'_'.$request->file('imagen')->getClientOriginalName();
-            $request->file('imagen')->storeAs('promociones', $filename, 'public');
-            $data['imagen'] = 'promociones/'.$filename;
+            // Nombre aleatorio y extensión según el CONTENIDO, nunca el original.
+            $data['imagen'] = $request->file('imagen')->store('promociones', 'public');
         }
 
         $data['id_administrador'] = $admin?->id_administrador;
@@ -78,16 +77,15 @@ class PromocionController extends Controller
             'imagen' => 'nullable|image|mimes:jpg,png,jpeg|max:2048',
         ]);
 
-        $data = $request->all();
+        $data = $request->only(['titulo', 'descripcion', 'fecha_inicio', 'fecha_fin', 'estado']);
 
         // Subir nueva imagen y eliminar la antigua si existe
         if ($request->hasFile('imagen')) {
             if ($promocion->imagen && Storage::disk('public')->exists($promocion->imagen)) {
                 Storage::disk('public')->delete($promocion->imagen);
             }
-            $filename = time().'_'.$request->file('imagen')->getClientOriginalName();
-            $request->file('imagen')->storeAs('promociones', $filename, 'public');
-            $data['imagen'] = 'promociones/'.$filename;
+            // Nombre aleatorio y extensión según el CONTENIDO, nunca el original.
+            $data['imagen'] = $request->file('imagen')->store('promociones', 'public');
         }
 
         $promocion->update($data);

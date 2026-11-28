@@ -22,7 +22,7 @@ Route::middleware('agent.token')->prefix('agente')->group(function () {
 });
 
 // ── Portal del Cliente (protegido con token Sanctum) ──────────────────────
-Route::middleware('auth:sanctum')->prefix('cliente')->group(function () {
+Route::middleware(['auth:sanctum', 'cuenta.activa'])->prefix('cliente')->group(function () {
     Route::get('/perfil',      [ClienteApiController::class, 'perfil']);
     Route::get('/membresia',   [ClienteApiController::class, 'membresia']);
     Route::get('/pagos',       [ClienteApiController::class, 'pagos']);

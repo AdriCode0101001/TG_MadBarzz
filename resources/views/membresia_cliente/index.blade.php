@@ -99,6 +99,7 @@
                                             <i class="fa-solid fa-money-bill-wave"></i>
                                         </button>
                                     @endif
+                                    @unless(Auth::user()->hasRole('Entrenador'))
                                     <a href="{{ route('membresia_cliente.edit', $mc->id) }}" class="btn btn-sm btn-warning" title="Editar">
                                         <i class="fa-solid fa-pen-to-square"></i>
                                     </a>
@@ -109,6 +110,7 @@
                                             <i class="fa-solid fa-trash"></i>
                                         </button>
                                     </form>
+                                    @endunless
                                 </div>
                             </td>
                         </tr>

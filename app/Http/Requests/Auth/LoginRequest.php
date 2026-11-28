@@ -73,7 +73,9 @@ class LoginRequest extends FormRequest
 
         $lockout = app(LoginLockoutService::class);
 
-        if (! Auth::attempt($credentials, $this->boolean('remember'))) {
+        $habilitado = fn (User $user) => $user->estaHabilitado();
+
+        if (! Auth::attemptWhen($credentials, $habilitado, $this->boolean('remember'))) {
             $lockout->registrarFallo($login, $this->ip());
 
             throw ValidationException::withMessages([

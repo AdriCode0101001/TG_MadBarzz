@@ -62,7 +62,8 @@
                 </fieldset>
 
                 {{-- ---------- Datos del usuario ---------- --}}
-                <fieldset class="mb-field-group">
+                {{-- El servidor ignora estos campos si quien edita es Entrenador. --}}
+                <fieldset class="mb-field-group" @disabled(Auth::user()->hasRole('Entrenador'))>
                     <legend class="mb-field-legend"><i class="fa-solid fa-circle-user"></i> Datos de acceso (usuario)</legend>
                     <div class="row g-3">
                         <div class="col-md-6">

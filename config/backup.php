@@ -14,6 +14,7 @@ return [
                  */
                 'include' => [
                     storage_path('app/private'),
+                    storage_path('app/public'),
                 ],
 
                 'exclude' => [],
@@ -55,7 +56,8 @@ return [
              */
             'disks' => array_filter([
                 'backup_local',
-                env('B2_BUCKET') ? 'b2' : null,
+                // Nunca se sube a la nube un respaldo SIN cifrar.
+                env('B2_BUCKET') && env('BACKUP_ARCHIVE_PASSWORD') ? 'b2' : null,
             ]),
         ],
 
@@ -90,7 +92,7 @@ return [
 
         'mail' => [
             // Dirección del administrador que recibe alertas de backup
-            'to' => env('BACKUP_MAIL_TO', 'admin@tudominio.com'),
+            'to' => env('BACKUP_MAIL_TO') ?: env('SECURITY_ALERT_EMAIL') ?: 'sin-configurar@example.com',
 
             'from' => [
                 'address' => env('MAIL_FROM_ADDRESS', 'noreply@tudominio.com'),
@@ -125,7 +127,7 @@ return [
             ],
         ],
         // Monitor de B2 solo cuando está configurado
-        env('B2_BUCKET') ? [
+        env('B2_BUCKET') && env('BACKUP_ARCHIVE_PASSWORD') ? [
             'name'  => env('APP_NAME', 'MadBarzz'),
             'disks' => ['b2'],
             'health_checks' => [

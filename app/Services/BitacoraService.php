@@ -43,6 +43,8 @@ class BitacoraService
         'updated'  => 'editó',
         'deleted'  => 'eliminó',
         'restored' => 'restauró',
+        'password' => 'cambió la contraseña de',
+        'login'    => 'inició sesión como',
     ];
 
     /** subject_type => [artículo, nombre en español]. */
@@ -65,6 +67,7 @@ class BitacoraService
         Aviso::class               => ['el', 'aviso'],
         QrPago::class              => ['el', 'QR de pago'],
         ConfiguracionImagen::class => ['la', 'imagen de la home'],
+        \App\Models\Rol::class      => ['el', 'rol'],
         // Borrado registrado a mano en HuellaController (forceDelete() no
         // dispara el 'deleted' automático de LogsActivity) — nunca incluye
         // el template en sí, solo dedo/id_cliente/version_formato.

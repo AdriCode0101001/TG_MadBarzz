@@ -15,6 +15,11 @@ class AdministradorSeeder extends Seeder
      */
     public function run(): void
     {
+        // Cuentas de demo con contraseñas conocidas: jamás en producción.
+        if (app()->environment('production')) {
+            throw new \RuntimeException('Seeder de demo: no se puede ejecutar en producción.');
+        }
+
         $administradores = [
             [
                 'nombre_completo'  => 'Marcos Antonio',

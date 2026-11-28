@@ -46,7 +46,10 @@ public function index(Request $request)
             'fecha_nacimiento' => 'required|date'
         ]);
 
-        Persona::create($request->all());
+        Persona::create($request->only([
+            'nombre_completo', 'apellido_paterno', 'apellido_materno',
+            'ci', 'telefono', 'genero', 'fecha_nacimiento',
+        ]));
 
         return redirect()->route('personas.index')->with('success', 'Persona registrada');
     }

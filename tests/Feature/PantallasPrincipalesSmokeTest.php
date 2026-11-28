@@ -253,7 +253,12 @@ class PantallasPrincipalesSmokeTest extends TestCase
         foreach ([$this->admin, $this->recepcionistaUser, $this->entrenadorUser] as $usuario) {
             $this->assertPantalla('/asistencias-qr', $usuario, 'Asistencias QR');
             $this->assertPantalla('/membresia_cliente', $usuario, 'Membresias de clientes index');
-            $this->assertPantalla(route('membresia_cliente.edit', MembresiaCliente::first()->id), $usuario, 'Membresias de clientes edit');
+            // Editar una membresía: el Entrenador ya no (ver routes/web.php).
+            if ($usuario->hasRole('Entrenador')) {
+                $this->actingAs($usuario)->get(route('membresia_cliente.edit', MembresiaCliente::first()->id))->assertForbidden();
+            } else {
+                $this->assertPantalla(route('membresia_cliente.edit', MembresiaCliente::first()->id), $usuario, 'Membresias de clientes edit');
+            }
 
             $this->assertPantalla('/clientes', $usuario, 'Clientes index');
             $this->assertPantalla('/clientes/create', $usuario, 'Clientes create');

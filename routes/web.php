@@ -103,13 +103,14 @@ Route::middleware('auth')->group(function () {
         return redirect()->route('dashboard.index');
     })->name('dashboard');
 
-    Route::get('/dashboard/index',      [DashboardController::class, 'index'])     ->name('dashboard.index');
+    // El panel del personal lista datos de clientes: nunca con solo 'auth'.
+    Route::get('/dashboard/index',      [DashboardController::class, 'index'])     ->name('dashboard.index')->middleware('role:Administrador,Recepcionista,Entrenador');
     // 'verified': SOLO en la del cliente. Es la que ve justo después de
     // loguearse/registrarse, así que es el punto en el que Laravel debe
     // desviarlo a "Verificá tu correo" si todavía no confirmó — el resto del
     // personal (index/entrenador) no lleva esta restricción.
     Route::get('/dashboard/cliente',    [DashboardController::class, 'cliente'])   ->name('dashboard.cliente')->middleware('verified');
-    Route::get('/dashboard/entrenador', [DashboardController::class, 'entrenador'])->name('dashboard.entrenador');
+    Route::get('/dashboard/entrenador', [DashboardController::class, 'entrenador'])->name('dashboard.entrenador')->middleware('role:Administrador,Entrenador');
 });
 
 // -----------------------------------------------------------------------
@@ -118,7 +119,7 @@ Route::middleware('auth')->group(function () {
 Route::middleware('auth')->group(function () {
     Route::get('/profile',    [ProfileController::class, 'edit'])   ->name('profile.edit');
     Route::patch('/profile',  [ProfileController::class, 'update']) ->name('profile.update');
-    Route::delete('/profile', [ProfileController::class, 'destroy'])->name('profile.destroy');
+    Route::delete('/profile', [ProfileController::class, 'destroy'])->name('profile.destroy')->middleware('throttle:6,1');
 });
 
 // Foto de perfil servida desde el disco privado (solo usuarios logueados)
@@ -278,6 +279,10 @@ Route::middleware(['auth', 'role:Administrador,Recepcionista'])->group(function 
     // El Entrenador no borra clientes ni edita/borra pagos (solo registra)
     Route::delete('clientes/{cliente}', [ClienteController::class, 'destroy'])->name('clientes.destroy');
     Route::resource('pagos', PagoController::class)->only(['edit', 'update', 'destroy']);
+
+    // Corregir o borrar una membresía asignada: el Entrenador NO (podía
+    // cambiar de plan sin cobrar).
+    Route::resource('membresia_cliente', MembresiaClienteController::class)->only(['edit', 'update', 'destroy']);
 });
 
 // -----------------------------------------------------------------------
@@ -290,14 +295,15 @@ Route::middleware(['auth', 'role:Administrador,Recepcionista,Entrenador'])->grou
     // Imagen del QR de pago (disco privado): la ven quienes cobran (Registrar Pago)
     Route::get('qr-pago/imagen', [QrPagoController::class, 'imagen'])->name('qr_pago.imagen');
 
-    // Membresías de Clientes: SOLO listado/edición/eliminación. Asignar una
+    // Membresías de Clientes: acá SOLO el listado (editar/borrar tienen
+    // permisos más estrictos, ver grupos de arriba). Asignar una
     // membresía nueva ya no existe como flujo suelto — la ÚNICA forma de
     // dársela a un cliente es "Registrar Pago" (crea la asignación y su pago
     // vinculado en un solo paso, dejándola activa de inmediato).
     // 'show' también se excluye: nunca tuvo vista propia (nada la enlaza) y,
     // sin 'create' registrada como ruta estática, /membresia_cliente/create
     // caería en el comodín {membresia_cliente} de 'show' y rompería.
-    Route::resource('membresia_cliente', MembresiaClienteController::class)->except(['create', 'store', 'show']);
+    Route::resource('membresia_cliente', MembresiaClienteController::class)->only(['index']);
 
     // Clientes: los tres roles ven/crean/editan (borrar: Admin + Recepcionista)
     Route::resource('clientes', ClienteController::class)->except(['destroy']);

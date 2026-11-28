@@ -74,6 +74,22 @@ class MembresiaClienteController extends Controller
         $membresia        = Membresia::findOrFail($request->id_membresia);
         $descuento        = Descuento::activos()->findOrFail($request->id_descuento);
 
+        // Recepción corrige errores, pero no puede mover la membresía a otro
+        // cliente ni subirla por encima de lo ya cobrado (eso se cobra por
+        // "Registrar Pago", o lo corrige el Administrador).
+        if (! $request->user()->hasRole('Administrador')) {
+            if ((int) $request->id_cliente !== (int) $membresiaCliente->id_cliente) {
+                return back()->withErrors(['id_cliente' => 'Solo el Administrador puede cambiar el cliente de una membresía.']);
+            }
+
+            $nuevoPrecio = $servicio->precioFinal($membresia, $descuento);
+            $cubierto    = (float) $membresiaCliente->pagos()->sum('monto') + (float) $membresiaCliente->saldo_pendiente;
+
+            if ($nuevoPrecio > round(max($cubierto, (float) $membresiaCliente->precio_final), 2)) {
+                return back()->withErrors(['id_membresia' => 'Ese cambio aumenta el precio sin cobrarlo: registrá un pago o pedíselo al Administrador.']);
+            }
+        }
+
         // Se conserva la fecha de inicio original del registro; la fecha fin se
         // recalcula en el servidor según el tipo de membresía elegido.
         // El regalo solo lo lleva la primera membresía del cliente.

@@ -246,7 +246,9 @@ class ClientePortalController extends Controller
     public function guardarSuscripcionPush(Request $request): JsonResponse
     {
         $data = $request->validate([
-            'endpoint' => 'required|string|max:500',
+            // El servidor hace POST a esta URL: solo servicios push conocidos
+            // (evita que un cliente lo apunte a la red interna).
+            'endpoint' => ['required', 'string', 'max:500', 'regex:#^https://([a-z0-9-]+\.)*(fcm\.googleapis\.com|android\.googleapis\.com|push\.services\.mozilla\.com|push\.apple\.com|notify\.windows\.com)(:443)?/#i'],
             'p256dh'   => 'required|string',
             'auth'     => 'required|string',
         ]);

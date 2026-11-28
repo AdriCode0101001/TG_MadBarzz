@@ -207,12 +207,12 @@ public function index(Request $request)
         return Storage::disk('privado')->response($foto);
     }
 
-    public function destroy($id)
+    public function destroy($id, \App\Services\BajaPersonalService $baja)
     {
-        // Eliminación lógica
         $entrenador = Entrenador::findOrFail($id);
-        $entrenador->deleted_at = now();
-        $entrenador->save();
+
+        // Eliminación lógica de la ficha y de su cuenta de acceso.
+        $baja->darDeBaja($entrenador);
 
         return redirect()->route('entrenadores.index')->with('success', 'Entrenador eliminado correctamente.');
     }

@@ -154,6 +154,14 @@ public function index(Request $request)
         $persona = $cliente->persona;
         $usuario = $cliente->user;
 
+        // Usuario, correo y contraseña de un cliente: solo Admin/Recepción
+        // (con ellos se toma su cuenta). Para el resto se ignoran.
+        $puedeCredenciales = $this->puedeEditarCredenciales();
+
+        if (! $puedeCredenciales) {
+            $request->merge(['name' => $usuario->name, 'email' => $usuario->email, 'password' => null]);
+        }
+
         $request->validate([
             'nombre_completo'    => 'required|string|max:255',
             'apellido_paterno'   => 'required|string|max:255',
@@ -216,6 +224,13 @@ public function index(Request $request)
         ]);
 
         return redirect()->route('clientes.index')->with('success', 'Cliente actualizado correctamente.');
+    }
+
+    private function puedeEditarCredenciales(): bool
+    {
+        $user = Auth::user();
+
+        return $user->hasRole('Administrador') || $user->hasRole('Recepcionista');
     }
 
     /**

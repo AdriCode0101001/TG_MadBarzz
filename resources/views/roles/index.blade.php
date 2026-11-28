@@ -35,7 +35,7 @@
                             <a href="{{ route('roles.edit', $rol->id) }}" class="btn btn-warning btn-sm content-icon" aria-label="Editar rol {{ $rol->nombre }}">
                                 <i class="fa-solid fa-pen-to-square"></i>
                             </a>
-                            <form action="{{ route('roles.destroy', $rol->id) }}" method="POST" style="display:inline;" onsubmit="return confirm('¿Estás seguro de eliminar el rol {{ $rol->nombre }}?');">
+                            <form action="{{ route('roles.destroy', $rol->id) }}" method="POST" style="display:inline;" data-confirm="¿Estás seguro de eliminar el rol {{ $rol->nombre }}?">
                                 @csrf
                                 @method('DELETE')
                                 <button type="submit" class="btn btn-danger btn-sm content-icon" aria-label="Eliminar rol {{ $rol->nombre }}">
