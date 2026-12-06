@@ -1,13 +1,16 @@
 <?php
 
 use App\Http\Middleware\AgentTokenMiddleware;
+use App\Http\Middleware\EnsureCuentaActiva;
 use App\Http\Middleware\EnsureRole;
 use App\Http\Middleware\NormalizarTelefono;
+use App\Http\Middleware\SecurityHeaders;
+use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
-use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Request;
+use Illuminate\Session\Middleware\AuthenticateSession;
 use Illuminate\Support\Facades\RateLimiter;
 
 return Application::configure(basePath: dirname(__DIR__))
@@ -20,17 +23,20 @@ return Application::configure(basePath: dirname(__DIR__))
     ->withMiddleware(function (Middleware $middleware) {
         // Alias para controlar acceso por rol
         $middleware->alias([
-            'role'        => EnsureRole::class,
+            'role' => EnsureRole::class,
             'agent.token' => AgentTokenMiddleware::class,
-            'cuenta.activa' => \App\Http\Middleware\EnsureCuentaActiva::class,
+            'cuenta.activa' => EnsureCuentaActiva::class,
         ]);
 
         // Arma `telefono` desde los campos del selector de país en el servidor
         // (los formularios de personas/clientes/personal ya no dependen de JS)
         $middleware->web(append: [
-            \App\Http\Middleware\EnsureCuentaActiva::class,
+            // Si la contraseña cambia, las demás sesiones web abiertas (por
+            // ejemplo una robada) se cierran en su siguiente petición.
+            AuthenticateSession::class,
+            EnsureCuentaActiva::class,
             NormalizarTelefono::class,
-            \App\Http\Middleware\SecurityHeaders::class,
+            SecurityHeaders::class,
         ]);
 
         // Solo se confía en los proxies listados en config/trustedproxy.php

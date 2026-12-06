@@ -14,7 +14,7 @@ use Spatie\Activitylog\Traits\LogsActivity;
 
 class Cliente extends Model
 {
-    use HasFactory, SoftDeletes, BelongsToSede, LogsActivity;
+    use BelongsToSede, HasFactory, LogsActivity, SoftDeletes;
 
     public function getActivitylogOptions(): LogOptions
     {
@@ -37,6 +37,7 @@ class Cliente extends Model
     public const EDAD_MINIMA_ADULTO = 18;
 
     protected $table = 'clientes';
+
     protected $primaryKey = 'id_cliente';
 
     protected $fillable = [
@@ -55,13 +56,21 @@ class Cliente extends Model
     ];
 
     protected $casts = [
-        'terminos_aceptados_en'    => 'datetime',
+        'terminos_aceptados_en' => 'datetime',
         'consentimiento_huella_en' => 'datetime',
-        'consentimiento_tutor_en'  => 'datetime',
+        'consentimiento_tutor_en' => 'datetime',
     ];
 
     protected static function booted(): void
     {
+        // Reactivar, restaurar o cambiar de sede a un cliente no toca sus huellas,
+        // así que la sincronización incremental del agente no las volvería a traer.
+        static::updated(function (Cliente $cliente) {
+            if ($cliente->wasChanged(['estado', 'id_sede', 'deleted_at'])) {
+                Huella::where('id_cliente', $cliente->id_cliente)->update(['updated_at' => now()]);
+            }
+        });
+
         static::creating(function (Cliente $cliente) {
             if (empty($cliente->qr_token)) {
                 $cliente->qr_token = (string) Str::uuid();
@@ -87,8 +96,8 @@ class Cliente extends Model
     public function membresiaActual()
     {
         return $this->hasOne(MembresiaCliente::class, 'id_cliente')
-                ->where('fecha_fin', '>=', now())
-                ->latest();
+            ->where('fecha_fin', '>=', now()->toDateString())
+            ->latest();
     }
 
     /**
@@ -119,69 +128,129 @@ class Cliente extends Model
             && Carbon::parse($ultima->fecha_fin)->toDateString() >= now()->toDateString();
     }
 
+    /**
+     * Estado de membresía que el agente guarda en su caché para el saludo del kiosco.
+     * Mismo criterio que AsistenciaService y tieneMembresiaVigente(): por FECHA (el
+     * último día cuenta completo) y con el pago registrado. «al_dia» = el servidor
+     * aceptaría la asistencia; una pendiente de pago se informa como sin membresía.
+     */
+    public function estadoMembresiaParaAgente(): string
+    {
+        $ultima = $this->membresiaMasReciente();
+
+        if ($ultima === null) {
+            return 'sin_membresia';
+        }
+
+        if (Carbon::parse($ultima->fecha_fin)->toDateString() < now()->toDateString()) {
+            return 'vencida';
+        }
+
+        return $ultima->estado === MembresiaCliente::ESTADO_ACTIVA ? 'al_dia' : 'sin_membresia';
+    }
+
     public function asistencias()
     {
         return $this->hasMany(Asistencia::class, 'id_cliente');
     }
+
     public function membresias()
-{
-    return $this->belongsToMany(Membresia::class, 'membresia_cliente', 'id_cliente', 'id_membresia')
-                ->withPivot('fecha_inicio', 'fecha_fin', 'estado', 'precio_final', 'descuento', 'nombre_descuento', 'saldo_pendiente', 'fecha_limite_saldo');
-}
-public function ultimaMembresia()
-{
-    return $this->hasOne(MembresiaCliente::class, 'id_cliente')->latest('fecha_fin');
-}
-public function membresiasClientes() {
-    return $this->hasMany(MembresiaCliente::class, 'id_cliente', 'id_cliente');
-}
-
-public function huellas()
-{
-    return $this->hasMany(Huella::class, 'id_cliente', 'id_cliente');
-}
-
-/**
- * Grupo 3 legal, parte 2: true si, por su fecha de nacimiento, el cliente
- * es menor de {@see EDAD_MINIMA_ADULTO} años. Requiere $this->persona
- * cargada (o la carga sola, lazy) — si no hay persona o fecha de
- * nacimiento, se asume NO menor (falla cerrado del lado "pide más
- * requisitos", no del lado "deja pasar sin consentimiento").
- */
-public function esMenorDeEdad(): bool
-{
-    $fechaNacimiento = $this->persona?->fecha_nacimiento;
-
-    if (!$fechaNacimiento) {
-        return false;
+    {
+        return $this->belongsToMany(Membresia::class, 'membresia_cliente', 'id_cliente', 'id_membresia')
+            ->withPivot('fecha_inicio', 'fecha_fin', 'estado', 'precio_final', 'descuento', 'nombre_descuento', 'saldo_pendiente', 'fecha_limite_saldo');
     }
 
-    return Carbon::parse($fechaNacimiento)->age < self::EDAD_MINIMA_ADULTO;
-}
-
-/**
- * La comprobación real de si HOY se puede enrolar una huella para este
- * cliente — usada por BiometriaController::enrolar() como la protección
- * de verdad (el resto es UI/validación en el alta). Adultos: alcanza con
- * consentimiento_huella_en. Menores: hace falta ADEMÁS
- * consentimiento_tutor_en (que, en el alta, solo se guarda junto con los
- * datos del tutor — ver ClienteController).
- */
-public function puedeEnrolarHuella(): bool
-{
-    if (!$this->consentimiento_huella_en) {
-        return false;
+    public function ultimaMembresia()
+    {
+        return $this->hasOne(MembresiaCliente::class, 'id_cliente')->latest('fecha_fin');
     }
 
-    if ($this->esMenorDeEdad() && !$this->consentimiento_tutor_en) {
-        return false;
+    public function membresiasClientes()
+    {
+        return $this->hasMany(MembresiaCliente::class, 'id_cliente', 'id_cliente');
     }
 
-    return true;
-}
+    /** La autorización de enrolamiento abierta y vigente, si la hay. */
+    public function ventanaEnrolamiento(): ?VentanaEnrolamiento
+    {
+        return VentanaEnrolamiento::vigentes()->where('id_cliente', $this->id_cliente)->latest('expira_en')->first();
+    }
 
-public function sedes()
-{
-    return $this->belongsToMany(Sede::class, 'cliente_sede', 'id_cliente', 'id_sede');
-}
+    public function huellas()
+    {
+        return $this->hasMany(Huella::class, 'id_cliente', 'id_cliente');
+    }
+
+    /**
+     * Grupo 3 legal, parte 2: true si, por su fecha de nacimiento, el cliente
+     * es menor de {@see EDAD_MINIMA_ADULTO} años. Requiere $this->persona
+     * cargada (o la carga sola, lazy) — si no hay persona o fecha de
+     * nacimiento, se asume NO menor (falla cerrado del lado "pide más
+     * requisitos", no del lado "deja pasar sin consentimiento").
+     */
+    public function esMenorDeEdad(): bool
+    {
+        $fechaNacimiento = $this->persona?->fecha_nacimiento;
+
+        if (! $fechaNacimiento) {
+            return false;
+        }
+
+        return Carbon::parse($fechaNacimiento)->age < self::EDAD_MINIMA_ADULTO;
+    }
+
+    /**
+     * La comprobación real de si HOY se puede enrolar una huella para este
+     * cliente — usada por BiometriaController::enrolar() como la protección
+     * de verdad (el resto es UI/validación en el alta). Adultos: alcanza con
+     * consentimiento_huella_en. Menores: hace falta ADEMÁS
+     * consentimiento_tutor_en (que, en el alta, solo se guarda junto con los
+     * datos del tutor — ver ClienteController).
+     */
+    public function puedeEnrolarHuella(): bool
+    {
+        if (! $this->consentimiento_huella_en) {
+            return false;
+        }
+
+        if ($this->esMenorDeEdad() && ! $this->consentimiento_tutor_en) {
+            return false;
+        }
+
+        return true;
+    }
+
+    /**
+     * Clientes sobre los que puede operar el agente biométrico de una sede:
+     *   - si tiene sedes asignadas en cliente_sede, las que estén en esa lista;
+     *   - si no tiene ninguna, solo su propia sede (clientes.id_sede).
+     *
+     * Es más estricto que AsistenciaService (QR en recepción, atendido por una
+     * persona), donde un cliente sin lista puede entrar a cualquier sede: acá se
+     * entregan plantillas biométricas a un equipo que se identifica con un token.
+     */
+    public function scopeDeSedeDelAgente($query, int $idSede)
+    {
+        return $query->where(function ($q) use ($idSede) {
+            $q->whereExists(fn ($s) => $s->selectRaw('1')->from('cliente_sede')
+                ->whereColumn('cliente_sede.id_cliente', 'clientes.id_cliente')
+                ->where('cliente_sede.id_sede', $idSede))
+                ->orWhere(fn ($o) => $o->where('clientes.id_sede', $idSede)
+                    ->whereNotExists(fn ($s) => $s->selectRaw('1')->from('cliente_sede')
+                        ->whereColumn('cliente_sede.id_cliente', 'clientes.id_cliente')));
+        });
+    }
+
+    public function accesibleParaAgente(int $idSede): bool
+    {
+        return self::withoutGlobalScope(SedeScope::class)
+            ->whereKey($this->getKey())
+            ->deSedeDelAgente($idSede)
+            ->exists();
+    }
+
+    public function sedes()
+    {
+        return $this->belongsToMany(Sede::class, 'cliente_sede', 'id_cliente', 'id_sede');
+    }
 }

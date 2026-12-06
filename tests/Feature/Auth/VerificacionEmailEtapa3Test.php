@@ -37,28 +37,28 @@ class VerificacionEmailEtapa3Test extends TestCase
 
         $sede = Sede::create(['nombre' => "Sede Etapa3 {$s}", 'direccion' => 'Calle 1', 'activo' => true]);
         $persona = Persona::create([
-            'nombre_completo'  => 'Vero',
+            'nombre_completo' => 'Vero',
             'apellido_paterno' => 'Sanchez',
             'apellido_materno' => 'Diaz',
-            'ci'               => "CIVER{$s}",
-            'telefono'         => '6' . str_pad((string) $s, 7, '0', STR_PAD_LEFT),
-            'genero'           => 'femenino',
+            'ci' => "CIVER{$s}",
+            'telefono' => '6'.str_pad((string) $s, 7, '0', STR_PAD_LEFT),
+            'genero' => 'femenino',
             'fecha_nacimiento' => '1996-02-14',
         ]);
         $usuario = User::create([
-            'name'              => "vero.sanchez{$s}",
-            'email'             => "verif{$s}@test.com",
-            'password'          => bcrypt('Contrasena123'),
-            'rol_id'            => Rol::firstOrCreate(['nombre' => 'Cliente'])->id,
-            'id_sede'           => $sede->id_sede,
+            'name' => "vero.sanchez{$s}",
+            'email' => "verif{$s}@test.com",
+            'password' => bcrypt('Contrasena123'),
+            'rol_id' => Rol::firstOrCreate(['nombre' => 'Cliente'])->id,
+            'id_sede' => $sede->id_sede,
             'email_verified_at' => null,
         ]);
         Cliente::create([
-            'id_persona'     => $persona->id_persona,
-            'id_usuario'     => $usuario->id,
+            'id_persona' => $persona->id_persona,
+            'id_usuario' => $usuario->id,
             'dias_asistidos' => 0,
-            'estado'         => 'activo',
-            'id_sede'        => $sede->id_sede,
+            'estado' => 'activo',
+            'id_sede' => $sede->id_sede,
         ]);
 
         return $usuario->fresh();
@@ -134,20 +134,20 @@ class VerificacionEmailEtapa3Test extends TestCase
         $admin = User::factory()->create(['rol_id' => Rol::firstOrCreate(['nombre' => 'Administrador'])->id]);
 
         $this->postearAltaDePersonal('administradores', $admin, [
-            'name'                  => 'admin.nuevo',
-            'nombre_completo'       => 'Admin',
-            'apellido_paterno'      => 'Nuevo',
-            'apellido_materno'      => 'Test',
-            'ci'                    => 'CIADMIN1',
-            'telefono'              => '61234567',
-            'genero'                => 'masculino',
-            'fecha_nacimiento'      => '1985-01-01',
-            'email'                 => 'adminnuevo@test.com',
-            'password'              => 'secreto123',
+            'name' => 'admin.nuevo',
+            'nombre_completo' => 'Admin',
+            'apellido_paterno' => 'Nuevo',
+            'apellido_materno' => 'Test',
+            'ci' => 'CIADMIN1',
+            'telefono' => '61234567',
+            'genero' => 'masculino',
+            'fecha_nacimiento' => '1985-01-01',
+            'email' => 'adminnuevo@test.com',
+            'password' => 'secreto123',
             'password_confirmation' => 'secreto123',
-            'nivel_acceso'          => 'gestion',
-            'area_responsable'      => 'Operaciones',
-            'estado'                => 'activo',
+            'nivel_acceso' => 'gestion',
+            'area_responsable' => 'Operaciones',
+            'estado' => 'activo',
         ]);
 
         $nuevoAdmin = User::where('email', 'adminnuevo@test.com')->firstOrFail();
@@ -155,6 +155,7 @@ class VerificacionEmailEtapa3Test extends TestCase
         $this->assertTrue($nuevoAdmin->hasVerifiedEmail());
 
         // Sin 'verified' aplicado a ninguna ruta de personal: accede normal.
+        $this->flushSession(); // otro usuario = otra sesión (AuthenticateSession)
         $this->actingAs($nuevoAdmin)->get(route('dashboard.index'))->assertOk();
     }
 
@@ -165,40 +166,40 @@ class VerificacionEmailEtapa3Test extends TestCase
         Rol::firstOrCreate(['nombre' => 'Entrenador']);
 
         $this->actingAs($admin)->post('/recepcionistas', [
-            'name'                  => 'recep.nueva',
-            'nombre_completo'       => 'Recep',
-            'apellido_paterno'      => 'Nueva',
-            'apellido_materno'      => 'Test',
-            'ci'                    => 'CIRECEP1',
-            'telefono'              => '62234567',
-            'genero'                => 'femenino',
-            'fecha_nacimiento'      => '1992-01-01',
-            'email'                 => 'recepnueva@test.com',
-            'password'              => 'secreto123',
+            'name' => 'recep.nueva',
+            'nombre_completo' => 'Recep',
+            'apellido_paterno' => 'Nueva',
+            'apellido_materno' => 'Test',
+            'ci' => 'CIRECEP1',
+            'telefono' => '62234567',
+            'genero' => 'femenino',
+            'fecha_nacimiento' => '1992-01-01',
+            'email' => 'recepnueva@test.com',
+            'password' => 'secreto123',
             'password_confirmation' => 'secreto123',
-            'turno'                 => 'mañana',
-            'punto_atencion'        => 'Recepción principal',
-            'estado'                => 'activo',
+            'turno' => 'mañana',
+            'punto_atencion' => 'Recepción principal',
+            'estado' => 'activo',
         ]);
         $recep = User::where('email', 'recepnueva@test.com')->firstOrFail();
         $this->assertTrue($recep->hasVerifiedEmail());
 
         $this->actingAs($admin)->post('/entrenadores', [
-            'name'                  => 'entrenador.nuevo',
-            'nombre_completo'       => 'Entrenador',
-            'apellido_paterno'      => 'Nuevo',
-            'apellido_materno'      => 'Test',
-            'ci'                    => 'CIENTR1',
-            'telefono'              => '63234567',
-            'genero'                => 'masculino',
-            'fecha_nacimiento'      => '1990-01-01',
-            'email'                 => 'entrenadornuevo@test.com',
-            'password'              => 'secreto123',
+            'name' => 'entrenador.nuevo',
+            'nombre_completo' => 'Entrenador',
+            'apellido_paterno' => 'Nuevo',
+            'apellido_materno' => 'Test',
+            'ci' => 'CIENTR1',
+            'telefono' => '63234567',
+            'genero' => 'masculino',
+            'fecha_nacimiento' => '1990-01-01',
+            'email' => 'entrenadornuevo@test.com',
+            'password' => 'secreto123',
             'password_confirmation' => 'secreto123',
-            'especialidad'          => ['Calistenia'],
-            'experiencia'           => '5 años',
-            'disponibilidad'        => ['lunes', 'miercoles'],
-            'estado'                => 'activo',
+            'especialidad' => ['Calistenia'],
+            'experiencia' => '5 años',
+            'disponibilidad' => ['lunes', 'miercoles'],
+            'estado' => 'activo',
         ]);
         $entrenador = User::where('email', 'entrenadornuevo@test.com')->firstOrFail();
         $this->assertTrue($entrenador->hasVerifiedEmail());
@@ -212,17 +213,17 @@ class VerificacionEmailEtapa3Test extends TestCase
         $operador = User::factory()->create(['rol_id' => $rolOperador->id]);
 
         $this->actingAs($operador)->post('/clientes', [
-            'nombre_completo'       => 'Cliente',
-            'apellido_paterno'      => 'DePersonal',
-            'apellido_materno'      => 'Test',
-            'ci'                    => 'CIPERSONALV1',
-            'telefono'              => '68000001',
-            'genero'                => 'masculino',
-            'fecha_nacimiento'      => '1995-03-10',
-            'email'                 => 'clientepersonal@test.com',
-            'password'              => 'secreto123',
+            'nombre_completo' => 'Cliente',
+            'apellido_paterno' => 'DePersonal',
+            'apellido_materno' => 'Test',
+            'ci' => 'CIPERSONALV1',
+            'telefono' => '68000001',
+            'genero' => 'masculino',
+            'fecha_nacimiento' => '1995-03-10',
+            'email' => 'clientepersonal@test.com',
+            'password' => 'secreto123',
             'password_confirmation' => 'secreto123',
-            'estado'                => 'activo',
+            'estado' => 'activo',
         ]);
 
         $cliente = User::where('email', 'clientepersonal@test.com')->firstOrFail();
@@ -230,11 +231,12 @@ class VerificacionEmailEtapa3Test extends TestCase
         $this->assertTrue($cliente->hasVerifiedEmail());
 
         // Portal accesible de una: no necesita verificar nada.
+        $this->flushSession(); // otro usuario = otra sesión (AuthenticateSession)
         $this->actingAs($cliente)->get(route('portal.membresia'))->assertOk();
     }
 
     private function postearAltaDePersonal(string $ruta, User $operador, array $datos): void
     {
-        $this->actingAs($operador)->post('/' . $ruta, $datos);
+        $this->actingAs($operador)->post('/'.$ruta, $datos);
     }
 }

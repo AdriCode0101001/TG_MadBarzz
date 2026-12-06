@@ -16,32 +16,41 @@ use Illuminate\Support\Facades\DB;
  */
 class AsistenciaService
 {
-    public const OK                 = 'ok';
-    public const CLIENTE_INACTIVO   = 'cliente_inactivo';
+    public const OK = 'ok';
+
+    public const CLIENTE_INACTIVO = 'cliente_inactivo';
+
     public const SEDE_NO_AUTORIZADA = 'sede_no_autorizada';
-    public const SIN_MEMBRESIA      = 'sin_membresia';
-    public const MEMBRESIA_VENCIDA  = 'membresia_vencida';
-    public const DUPLICADO          = 'duplicado';
-    public const YA_MARCO_HOY       = 'ya_marco_hoy';
+
+    public const SIN_MEMBRESIA = 'sin_membresia';
+
+    public const MEMBRESIA_VENCIDA = 'membresia_vencida';
+
+    public const DUPLICADO = 'duplicado';
+
+    public const YA_MARCO_HOY = 'ya_marco_hoy';
+
     public const MEMBRESIA_PENDIENTE_PAGO = 'membresia_pendiente_pago';
 
     public const MENSAJE_YA_MARCO_HOY = 'Ya registraste tu asistencia hoy. ¡Buen entrenamiento!';
 
     /**
+     * @param  array<string, mixed>  $extra  Atributos adicionales de la asistencia (registro manual:
+     *                                       origen, registrada_por, motivo). Las mismas reglas aplican.
      * @return array{permitido: bool, motivo: string, mensaje: string, asistencia: ?Asistencia, ventana: int}
      */
-    public function registrarEntrada(Cliente $cliente, int $idSede, ?Carbon $fechaHora = null): array
+    public function registrarEntrada(Cliente $cliente, int $idSede, ?Carbon $fechaHora = null, array $extra = []): array
     {
         // Comprobar y guardar con el cliente bloqueado: dos lecturas
         // simultáneas no pueden marcar dos veces.
-        return DB::transaction(function () use ($cliente, $idSede, $fechaHora) {
+        return DB::transaction(function () use ($cliente, $idSede, $fechaHora, $extra) {
             Cliente::withoutGlobalScopes()->whereKey($cliente->id_cliente)->lockForUpdate()->first();
 
-            return $this->validarYRegistrar($cliente, $idSede, $fechaHora);
+            return $this->validarYRegistrar($cliente, $idSede, $fechaHora, $extra);
         });
     }
 
-    private function validarYRegistrar(Cliente $cliente, int $idSede, ?Carbon $fechaHora): array
+    private function validarYRegistrar(Cliente $cliente, int $idSede, ?Carbon $fechaHora, array $extra = []): array
     {
         $ventana = (int) config('biometria.ventana_duplicado_minutos', 5);
 
@@ -62,7 +71,7 @@ class AsistenciaService
                 ->where('id_sede', $idSede)
                 ->exists();
 
-            if (!$tieneAcceso) {
+            if (! $tieneAcceso) {
                 return $this->resultado(self::SEDE_NO_AUTORIZADA, 'El cliente no tiene acceso a esta sede.', $ventana);
             }
         }
@@ -72,7 +81,7 @@ class AsistenciaService
         // y es el mismo que usan las rutinas y el portal del cliente.
         $ultimaMembresia = $cliente->membresiaMasReciente();
 
-        if (!$ultimaMembresia) {
+        if (! $ultimaMembresia) {
             return $this->resultado(
                 self::SIN_MEMBRESIA,
                 'No tienes una membresía activa. Pasa por recepción para adquirir una.',
@@ -136,10 +145,10 @@ class AsistenciaService
         }
 
         $asistencia = Asistencia::create([
-            'id_cliente'         => $cliente->id_cliente,
-            'id_sede'            => $idSede,
+            'id_cliente' => $cliente->id_cliente,
+            'id_sede' => $idSede,
             'fecha_hora_entrada' => ($fechaHora ?? now())->toDateTimeString(),
-        ]);
+        ] + $extra);
 
         return $this->resultado(self::OK, 'Asistencia registrada.', $ventana, $asistencia);
     }
@@ -147,11 +156,11 @@ class AsistenciaService
     private function resultado(string $motivo, string $mensaje, int $ventana, ?Asistencia $asistencia = null): array
     {
         return [
-            'permitido'  => $motivo === self::OK,
-            'motivo'     => $motivo,
-            'mensaje'    => $mensaje,
+            'permitido' => $motivo === self::OK,
+            'motivo' => $motivo,
+            'mensaje' => $mensaje,
             'asistencia' => $asistencia,
-            'ventana'    => $ventana,
+            'ventana' => $ventana,
         ];
     }
 }

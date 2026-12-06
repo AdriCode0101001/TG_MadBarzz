@@ -9,7 +9,9 @@ use App\Models\Huella;
 use App\Models\Rol;
 use App\Models\Sede;
 use App\Models\User;
+use App\Models\VentanaEnrolamiento;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Tests\TestCase;
 
@@ -30,9 +32,9 @@ class BiometriaApiTest extends TestCase
     {
         return AgentToken::create([
             'id_sede' => $sede->id_sede,
-            'nombre'  => 'Agente Test',
-            'token'   => hash('sha256', $plain),
-            'activo'  => true,
+            'nombre' => 'Agente Test',
+            'token' => hash('sha256', $plain),
+            'activo' => true,
         ]);
     }
 
@@ -59,7 +61,7 @@ class BiometriaApiTest extends TestCase
      * tutor Y de huella otorgados juntos (mismo criterio que
      * ClienteController::datosConsentimientoHuella()).
      */
-    private function crearClienteMenor(Sede $sede, ?\Illuminate\Support\Carbon $consentimientoTutor): Cliente
+    private function crearClienteMenor(Sede $sede, ?Carbon $consentimientoTutor): Cliente
     {
         $fechaNacimientoMenor = now()->subYears(16)->toDateString();
 
@@ -67,9 +69,9 @@ class BiometriaApiTest extends TestCase
 
         if ($consentimientoTutor) {
             $cliente->update([
-                'tutor_nombre'             => 'Tutor de Prueba',
-                'tutor_ci'                 => 'TUTORCI1',
-                'consentimiento_tutor_en'  => $consentimientoTutor,
+                'tutor_nombre' => 'Tutor de Prueba',
+                'tutor_ci' => 'TUTORCI1',
+                'consentimiento_tutor_en' => $consentimientoTutor,
                 'consentimiento_huella_en' => $consentimientoTutor,
             ]);
         }
@@ -77,34 +79,40 @@ class BiometriaApiTest extends TestCase
         return $cliente;
     }
 
-    private function crearClientePersonalizado(Sede $sede, string $estado, string $fechaNacimiento, ?\Illuminate\Support\Carbon $consentimientoHuella): Cliente
+    private function crearClientePersonalizado(Sede $sede, string $estado, string $fechaNacimiento, ?Carbon $consentimientoHuella): Cliente
     {
         self::$seq++;
         $s = self::$seq;
 
-        $rol    = Rol::firstOrCreate(['nombre' => 'Cliente']);
-        $user   = User::factory()->create(['rol_id' => $rol->id, 'id_sede' => $sede->id_sede]);
+        $rol = Rol::firstOrCreate(['nombre' => 'Cliente']);
+        $user = User::factory()->create(['rol_id' => $rol->id, 'id_sede' => $sede->id_sede]);
 
         $personaId = DB::table('personas')->insertGetId([
-            'nombre_completo'  => "Cliente {$s}",
+            'nombre_completo' => "Cliente {$s}",
             'apellido_paterno' => 'Test',
             'apellido_materno' => 'Test',
-            'ci'               => "CI{$s}",
-            'telefono'         => "+5917000000{$s}",
-            'genero'           => 'M',
+            'ci' => "CI{$s}",
+            'telefono' => "+5917000000{$s}",
+            'genero' => 'M',
             'fecha_nacimiento' => $fechaNacimiento,
-            'created_at'       => now(),
-            'updated_at'       => now(),
+            'created_at' => now(),
+            'updated_at' => now(),
         ]);
 
-        return Cliente::create([
-            'id_persona'               => $personaId,
-            'id_usuario'               => $user->id,
-            'estado'                   => $estado,
-            'dias_asistidos'           => 0,
-            'id_sede'                  => $sede->id_sede,
+        $cliente = Cliente::create([
+            'id_persona' => $personaId,
+            'id_usuario' => $user->id,
+            'estado' => $estado,
+            'dias_asistidos' => 0,
+            'id_sede' => $sede->id_sede,
             'consentimiento_huella_en' => $consentimientoHuella,
         ]);
+
+        // El caso normal de estas pruebas: el personal ya abrió el enrolamiento.
+        // (La ventana en sí se prueba en Security/AgenteVentanaEnrolamientoTest.)
+        VentanaEnrolamiento::create(['id_cliente' => $cliente->id_cliente, 'expira_en' => now()->addMinutes(15)]);
+
+        return $cliente;
     }
 
     private function headers(string $plain = 'token-plano-test'): array
@@ -120,19 +128,19 @@ class BiometriaApiTest extends TestCase
     {
         $idMembresia = DB::table('membresias')->insertGetId([
             'tipo_membresia' => 'Mensual',
-            'precio'         => 100,
-            'created_at'     => now(),
-            'updated_at'     => now(),
+            'precio' => 100,
+            'created_at' => now(),
+            'updated_at' => now(),
         ]);
 
         DB::table('membresia_cliente')->insert([
-            'id_cliente'   => $cliente->id_cliente,
+            'id_cliente' => $cliente->id_cliente,
             'id_membresia' => $idMembresia,
             'fecha_inicio' => now()->subDays(10)->toDateString(),
-            'fecha_fin'    => $fechaFin ?? now()->addDays(20)->toDateString(),
-            'estado'       => 'activa', // pagada: da acceso
-            'created_at'   => now(),
-            'updated_at'   => now(),
+            'fecha_fin' => $fechaFin ?? now()->addDays(20)->toDateString(),
+            'estado' => 'activa', // pagada: da acceso
+            'created_at' => now(),
+            'updated_at' => now(),
         ]);
     }
 
@@ -141,15 +149,15 @@ class BiometriaApiTest extends TestCase
     public function test_token_invalido_devuelve_401(): void
     {
         $this->postJson('/api/agente/enrolar', [], ['Authorization' => 'Bearer token-falso'])
-             ->assertStatus(401)
-             ->assertJsonFragment(['message' => 'Token de agente inválido o inactivo.']);
+            ->assertStatus(401)
+            ->assertJsonFragment(['message' => 'Token de agente inválido o inactivo.']);
     }
 
     public function test_sin_header_authorization_devuelve_401(): void
     {
         $this->postJson('/api/agente/enrolar', [])
-             ->assertStatus(401)
-             ->assertJsonFragment(['message' => 'Token de agente requerido.']);
+            ->assertStatus(401)
+            ->assertJsonFragment(['message' => 'Token de agente requerido.']);
     }
 
     public function test_token_inactivo_devuelve_401(): void
@@ -157,54 +165,54 @@ class BiometriaApiTest extends TestCase
         $sede = $this->crearSede();
         AgentToken::create([
             'id_sede' => $sede->id_sede,
-            'nombre'  => 'Agente Inactivo',
-            'token'   => hash('sha256', 'token-inactivo'),
-            'activo'  => false,
+            'nombre' => 'Agente Inactivo',
+            'token' => hash('sha256', 'token-inactivo'),
+            'activo' => false,
         ]);
 
         $this->postJson('/api/agente/enrolar', [], ['Authorization' => 'Bearer token-inactivo'])
-             ->assertStatus(401);
+            ->assertStatus(401);
     }
 
     // ── 2. Enrolar guarda la huella ───────────────────────────────────────────
 
     public function test_enrolar_guarda_huella_en_bd(): void
     {
-        $sede     = $this->crearSede();
+        $sede = $this->crearSede();
         $this->crearAgentToken($sede);
-        $cliente  = $this->crearCliente($sede);
+        $cliente = $this->crearCliente($sede);
 
         $payload = [
-            'id_cliente'      => $cliente->id_cliente,
-            'dedo'            => 'indice_derecho',
-            'template'        => base64_encode('plantilla-binaria-fake'),
+            'id_cliente' => $cliente->id_cliente,
+            'dedo' => 'indice_derecho',
+            'template' => base64_encode('plantilla-binaria-fake'),
             'version_formato' => 'ZKFinger10',
         ];
 
         $this->postJson('/api/agente/enrolar', $payload, $this->headers())
-             ->assertStatus(201)
-             ->assertJsonFragment(['message' => 'Huella enrolada correctamente.']);
+            ->assertStatus(201)
+            ->assertJsonFragment(['message' => 'Huella enrolada correctamente.']);
 
         $this->assertDatabaseHas('huellas', [
-            'id_cliente'      => $cliente->id_cliente,
-            'dedo'            => 'indice_derecho',
+            'id_cliente' => $cliente->id_cliente,
+            'dedo' => 'indice_derecho',
             'version_formato' => 'ZKFinger10',
         ]);
     }
 
     public function test_enrolar_actualiza_template_si_dedo_ya_existe(): void
     {
-        $sede    = $this->crearSede();
+        $sede = $this->crearSede();
         $this->crearAgentToken($sede);
         $cliente = $this->crearCliente($sede);
 
         $base = ['id_cliente' => $cliente->id_cliente, 'dedo' => 'pulgar_derecho'];
 
         $this->postJson('/api/agente/enrolar', $base + ['template' => base64_encode('v1')], $this->headers())
-             ->assertStatus(201);
+            ->assertStatus(201);
 
         $this->postJson('/api/agente/enrolar', $base + ['template' => base64_encode('v2')], $this->headers())
-             ->assertStatus(201);
+            ->assertStatus(201);
 
         $this->assertDatabaseCount('huellas', 1);
         // No usamos assertDatabaseHas(['template' => ...]) acá: esa columna
@@ -218,7 +226,7 @@ class BiometriaApiTest extends TestCase
 
     public function test_enrolar_rechaza_misma_plantilla_en_otro_cliente(): void
     {
-        $sede     = $this->crearSede();
+        $sede = $this->crearSede();
         $this->crearAgentToken($sede);
         $clienteA = $this->crearCliente($sede);
         $clienteB = $this->crearCliente($sede);
@@ -228,18 +236,18 @@ class BiometriaApiTest extends TestCase
         // A enrola su huella
         $this->postJson('/api/agente/enrolar', [
             'id_cliente' => $clienteA->id_cliente,
-            'dedo'       => 'indice_derecho',
-            'template'   => $template,
+            'dedo' => 'indice_derecho',
+            'template' => $template,
         ], $this->headers())->assertStatus(201);
 
         // B intenta enrolar exactamente la misma plantilla → rechazado
         $this->postJson('/api/agente/enrolar', [
             'id_cliente' => $clienteB->id_cliente,
-            'dedo'       => 'indice_derecho',
-            'template'   => $template,
+            'dedo' => 'indice_derecho',
+            'template' => $template,
         ], $this->headers())
-             ->assertStatus(409)
-             ->assertJsonFragment(['message' => 'Esta huella ya está registrada para otro cliente.']);
+            ->assertStatus(409)
+            ->assertJsonFragment(['message' => 'Esta huella ya está registrada para otro cliente.']);
 
         // B no debe tener ninguna huella guardada
         $this->assertDatabaseMissing('huellas', ['id_cliente' => $clienteB->id_cliente]);
@@ -248,12 +256,12 @@ class BiometriaApiTest extends TestCase
 
     public function test_enrolar_permite_reenrolar_misma_plantilla_mismo_cliente(): void
     {
-        $sede    = $this->crearSede();
+        $sede = $this->crearSede();
         $this->crearAgentToken($sede);
         $cliente = $this->crearCliente($sede);
 
         $template = base64_encode('huella-fisica-unica');
-        $base     = ['id_cliente' => $cliente->id_cliente, 'dedo' => 'indice_derecho', 'template' => $template];
+        $base = ['id_cliente' => $cliente->id_cliente, 'dedo' => 'indice_derecho', 'template' => $template];
 
         // Re-enrolar el MISMO dedo del MISMO cliente con la misma plantilla: actualiza, no rechaza
         $this->postJson('/api/agente/enrolar', $base, $this->headers())->assertStatus(201);
@@ -264,21 +272,21 @@ class BiometriaApiTest extends TestCase
 
     public function test_enrolar_permite_dos_dedos_distintos_del_mismo_cliente(): void
     {
-        $sede    = $this->crearSede();
+        $sede = $this->crearSede();
         $this->crearAgentToken($sede);
         $cliente = $this->crearCliente($sede);
 
         // Dos dedos distintos (plantillas distintas) del mismo cliente: ambos válidos
         $this->postJson('/api/agente/enrolar', [
             'id_cliente' => $cliente->id_cliente,
-            'dedo'       => 'indice_derecho',
-            'template'   => base64_encode('dedo-1'),
+            'dedo' => 'indice_derecho',
+            'template' => base64_encode('dedo-1'),
         ], $this->headers())->assertStatus(201);
 
         $this->postJson('/api/agente/enrolar', [
             'id_cliente' => $cliente->id_cliente,
-            'dedo'       => 'pulgar_derecho',
-            'template'   => base64_encode('dedo-2'),
+            'dedo' => 'pulgar_derecho',
+            'template' => base64_encode('dedo-2'),
         ], $this->headers())->assertStatus(201);
 
         $this->assertDatabaseCount('huellas', 2);
@@ -288,7 +296,7 @@ class BiometriaApiTest extends TestCase
 
     public function test_template_se_guarda_cifrado_en_la_bd_pero_se_lee_en_claro_via_el_modelo(): void
     {
-        $sede    = $this->crearSede();
+        $sede = $this->crearSede();
         $this->crearAgentToken($sede);
         $cliente = $this->crearCliente($sede);
 
@@ -296,8 +304,8 @@ class BiometriaApiTest extends TestCase
 
         $this->postJson('/api/agente/enrolar', [
             'id_cliente' => $cliente->id_cliente,
-            'dedo'       => 'indice_derecho',
-            'template'   => $templateEnClaro,
+            'dedo' => 'indice_derecho',
+            'template' => $templateEnClaro,
         ], $this->headers())->assertStatus(201);
 
         $huella = Huella::first();
@@ -330,16 +338,16 @@ class BiometriaApiTest extends TestCase
      */
     public function test_sincronizar_devuelve_el_mismo_template_que_se_enrolo(): void
     {
-        $sede    = $this->crearSede();
+        $sede = $this->crearSede();
         $this->crearAgentToken($sede);
         $cliente = $this->crearCliente($sede);
 
         $templateEnviado = base64_encode(random_bytes(512)); // simula un template binario real
 
         $this->postJson('/api/agente/enrolar', [
-            'id_cliente'      => $cliente->id_cliente,
-            'dedo'            => 'indice_derecho',
-            'template'        => $templateEnviado,
+            'id_cliente' => $cliente->id_cliente,
+            'dedo' => 'indice_derecho',
+            'template' => $templateEnviado,
             'version_formato' => 'ZKFinger_5.3.0.33',
         ], $this->headers())->assertStatus(201);
 
@@ -355,17 +363,17 @@ class BiometriaApiTest extends TestCase
 
     public function test_enrolar_rechaza_a_un_adulto_sin_consentimiento_de_huella(): void
     {
-        $sede    = $this->crearSede();
+        $sede = $this->crearSede();
         $this->crearAgentToken($sede);
         $cliente = $this->crearClienteSinConsentimiento($sede);
 
         $this->postJson('/api/agente/enrolar', [
             'id_cliente' => $cliente->id_cliente,
-            'dedo'       => 'indice_derecho',
-            'template'   => base64_encode('sin-consentimiento'),
+            'dedo' => 'indice_derecho',
+            'template' => base64_encode('sin-consentimiento'),
         ], $this->headers())
-             ->assertStatus(403)
-             ->assertJsonFragment(['message' => 'El cliente no tiene consentimiento de huella registrado. Cargalo desde su ficha en el panel antes de enrolar.']);
+            ->assertStatus(403)
+            ->assertJsonFragment(['message' => 'El cliente no tiene consentimiento de huella registrado. Cargalo desde su ficha en el panel antes de enrolar.']);
 
         $this->assertDatabaseCount('huellas', 0);
     }
@@ -374,14 +382,14 @@ class BiometriaApiTest extends TestCase
     {
         // Caso base (crearCliente() ya otorga consentimiento) — el
         // enrolamiento legítimo sigue funcionando igual que siempre.
-        $sede    = $this->crearSede();
+        $sede = $this->crearSede();
         $this->crearAgentToken($sede);
         $cliente = $this->crearCliente($sede);
 
         $this->postJson('/api/agente/enrolar', [
             'id_cliente' => $cliente->id_cliente,
-            'dedo'       => 'indice_derecho',
-            'template'   => base64_encode('con-consentimiento'),
+            'dedo' => 'indice_derecho',
+            'template' => base64_encode('con-consentimiento'),
         ], $this->headers())->assertStatus(201);
 
         $this->assertDatabaseCount('huellas', 1);
@@ -389,17 +397,17 @@ class BiometriaApiTest extends TestCase
 
     public function test_enrolar_rechaza_a_un_menor_sin_consentimiento_del_tutor(): void
     {
-        $sede    = $this->crearSede();
+        $sede = $this->crearSede();
         $this->crearAgentToken($sede);
         $cliente = $this->crearClienteMenor($sede, consentimientoTutor: null);
 
         $this->postJson('/api/agente/enrolar', [
             'id_cliente' => $cliente->id_cliente,
-            'dedo'       => 'indice_derecho',
-            'template'   => base64_encode('menor-sin-tutor'),
+            'dedo' => 'indice_derecho',
+            'template' => base64_encode('menor-sin-tutor'),
         ], $this->headers())
-             ->assertStatus(403)
-             ->assertJsonFragment(['message' => 'El cliente no tiene consentimiento de huella registrado. Cargalo desde su ficha en el panel antes de enrolar.']);
+            ->assertStatus(403)
+            ->assertJsonFragment(['message' => 'El cliente no tiene consentimiento de huella registrado. Cargalo desde su ficha en el panel antes de enrolar.']);
 
         $this->assertDatabaseCount('huellas', 0);
     }
@@ -409,32 +417,32 @@ class BiometriaApiTest extends TestCase
         // Caso "a medio cargar": alguien marcó consentimiento_huella_en a
         // mano (o quedó de un estado viejo) pero el menor NO tiene
         // consentimiento del tutor — igual se rechaza, el de huella solo no alcanza.
-        $sede    = $this->crearSede();
+        $sede = $this->crearSede();
         $this->crearAgentToken($sede);
         $cliente = $this->crearClienteMenor($sede, consentimientoTutor: null);
         $cliente->update(['consentimiento_huella_en' => now()]);
 
         $this->postJson('/api/agente/enrolar', [
             'id_cliente' => $cliente->id_cliente,
-            'dedo'       => 'indice_derecho',
-            'template'   => base64_encode('menor-a-medias'),
+            'dedo' => 'indice_derecho',
+            'template' => base64_encode('menor-a-medias'),
         ], $this->headers())
-             ->assertStatus(403)
-             ->assertJsonFragment(['message' => 'El cliente es menor de edad y no tiene consentimiento del tutor registrado. Cargá los datos del tutor y su autorización desde la ficha del cliente en el panel antes de enrolar.']);
+            ->assertStatus(403)
+            ->assertJsonFragment(['message' => 'El cliente es menor de edad y no tiene consentimiento del tutor registrado. Cargá los datos del tutor y su autorización desde la ficha del cliente en el panel antes de enrolar.']);
 
         $this->assertDatabaseCount('huellas', 0);
     }
 
     public function test_enrolar_permite_a_un_menor_con_consentimiento_del_tutor(): void
     {
-        $sede    = $this->crearSede();
+        $sede = $this->crearSede();
         $this->crearAgentToken($sede);
         $cliente = $this->crearClienteMenor($sede, consentimientoTutor: now());
 
         $this->postJson('/api/agente/enrolar', [
             'id_cliente' => $cliente->id_cliente,
-            'dedo'       => 'indice_derecho',
-            'template'   => base64_encode('menor-con-tutor'),
+            'dedo' => 'indice_derecho',
+            'template' => base64_encode('menor-con-tutor'),
         ], $this->headers())->assertStatus(201);
 
         $this->assertDatabaseCount('huellas', 1);
@@ -444,18 +452,18 @@ class BiometriaApiTest extends TestCase
 
     public function test_sincronizar_devuelve_cliente_sin_restricciones(): void
     {
-        $sede    = $this->crearSede();
+        $sede = $this->crearSede();
         $this->crearAgentToken($sede);
         $cliente = $this->crearCliente($sede);
 
         Huella::create([
             'id_cliente' => $cliente->id_cliente,
-            'dedo'       => 'indice_derecho',
-            'template'   => base64_encode('plantilla'),
+            'dedo' => 'indice_derecho',
+            'template' => base64_encode('plantilla'),
         ]);
 
         $response = $this->getJson('/api/agente/sincronizar', $this->headers())
-                         ->assertStatus(200);
+            ->assertStatus(200);
 
         $data = $response->json('data');
         $this->assertCount(1, $data);
@@ -472,20 +480,20 @@ class BiometriaApiTest extends TestCase
 
         Huella::create([
             'id_cliente' => $cliente->id_cliente,
-            'dedo'       => 'indice_derecho',
-            'template'   => base64_encode('plantilla'),
+            'dedo' => 'indice_derecho',
+            'template' => base64_encode('plantilla'),
         ]);
 
         // Restringir al cliente solo a sede 2
         DB::table('cliente_sede')->insert([
             'id_cliente' => $cliente->id_cliente,
-            'id_sede'    => $sede2->id_sede,
+            'id_sede' => $sede2->id_sede,
             'created_at' => now(),
             'updated_at' => now(),
         ]);
 
         $response = $this->getJson('/api/agente/sincronizar', $this->headers())
-                         ->assertStatus(200);
+            ->assertStatus(200);
 
         $this->assertEmpty($response->json('data'));
     }
@@ -500,20 +508,20 @@ class BiometriaApiTest extends TestCase
 
         Huella::create([
             'id_cliente' => $cliente->id_cliente,
-            'dedo'       => 'indice_derecho',
-            'template'   => base64_encode('plantilla'),
+            'dedo' => 'indice_derecho',
+            'template' => base64_encode('plantilla'),
         ]);
 
         // Restringir al cliente a sede1 (la del agente)
         DB::table('cliente_sede')->insert([
             'id_cliente' => $cliente->id_cliente,
-            'id_sede'    => $sede1->id_sede,
+            'id_sede' => $sede1->id_sede,
             'created_at' => now(),
             'updated_at' => now(),
         ]);
 
         $response = $this->getJson('/api/agente/sincronizar', $this->headers())
-                         ->assertStatus(200);
+            ->assertStatus(200);
 
         $this->assertCount(1, $response->json('data'));
     }
@@ -525,7 +533,7 @@ class BiometriaApiTest extends TestCase
         $this->crearCliente($sede);  // cliente activo sin huellas
 
         $response = $this->getJson('/api/agente/sincronizar', $this->headers())
-                         ->assertStatus(200);
+            ->assertStatus(200);
 
         $this->assertEmpty($response->json('data'));
     }
@@ -534,14 +542,14 @@ class BiometriaApiTest extends TestCase
 
     public function test_listar_clientes_marca_membresia_activa_true_si_vigente(): void
     {
-        $sede    = $this->crearSede();
+        $sede = $this->crearSede();
         $this->crearAgentToken($sede);
         $cliente = $this->crearCliente($sede);
         $this->crearMembresia($cliente); // vigente: termina en 20 días
 
         $data = $this->getJson('/api/agente/clientes', $this->headers())
-                     ->assertStatus(200)
-                     ->json('data');
+            ->assertStatus(200)
+            ->json('data');
 
         $fila = collect($data)->firstWhere('id_cliente', $cliente->id_cliente);
         $this->assertNotNull($fila);
@@ -550,14 +558,14 @@ class BiometriaApiTest extends TestCase
 
     public function test_listar_clientes_marca_membresia_activa_false_si_vencida(): void
     {
-        $sede    = $this->crearSede();
+        $sede = $this->crearSede();
         $this->crearAgentToken($sede);
         $cliente = $this->crearCliente($sede);
         $this->crearMembresia($cliente, now()->subDays(3)->toDateString()); // venció hace 3 días
 
         $data = $this->getJson('/api/agente/clientes', $this->headers())
-                     ->assertStatus(200)
-                     ->json('data');
+            ->assertStatus(200)
+            ->json('data');
 
         $fila = collect($data)->firstWhere('id_cliente', $cliente->id_cliente);
         $this->assertNotNull($fila);
@@ -566,13 +574,13 @@ class BiometriaApiTest extends TestCase
 
     public function test_listar_clientes_marca_membresia_activa_false_sin_membresia(): void
     {
-        $sede    = $this->crearSede();
+        $sede = $this->crearSede();
         $this->crearAgentToken($sede);
         $cliente = $this->crearCliente($sede); // sin ninguna membresía
 
         $data = $this->getJson('/api/agente/clientes', $this->headers())
-                     ->assertStatus(200)
-                     ->json('data');
+            ->assertStatus(200)
+            ->json('data');
 
         $fila = collect($data)->firstWhere('id_cliente', $cliente->id_cliente);
         $this->assertNotNull($fila);
@@ -581,19 +589,19 @@ class BiometriaApiTest extends TestCase
 
     public function test_listar_clientes_incluye_dedos_enrolados(): void
     {
-        $sede    = $this->crearSede();
+        $sede = $this->crearSede();
         $this->crearAgentToken($sede);
         $cliente = $this->crearCliente($sede);
 
         Huella::create([
             'id_cliente' => $cliente->id_cliente,
-            'dedo'       => 'indice_derecho',
-            'template'   => base64_encode('plantilla'),
+            'dedo' => 'indice_derecho',
+            'template' => base64_encode('plantilla'),
         ]);
 
         $data = $this->getJson('/api/agente/clientes', $this->headers())
-                     ->assertStatus(200)
-                     ->json('data');
+            ->assertStatus(200)
+            ->json('data');
 
         $fila = collect($data)->firstWhere('id_cliente', $cliente->id_cliente);
         $this->assertNotNull($fila);
@@ -604,37 +612,37 @@ class BiometriaApiTest extends TestCase
 
     public function test_registrar_asistencia_crea_registro_correctamente(): void
     {
-        $sede    = $this->crearSede();
+        $sede = $this->crearSede();
         $this->crearAgentToken($sede);
         $cliente = $this->crearCliente($sede);
         $this->crearMembresia($cliente); // vigente
 
         $payload = [
             'id_cliente' => $cliente->id_cliente,
-            'id_sede'    => $sede->id_sede,
+            'id_sede' => $sede->id_sede,
             'fecha_hora' => now()->toDateTimeString(),
         ];
 
         $this->postJson('/api/agente/asistencia', $payload, $this->headers())
-             ->assertStatus(201)
-             ->assertJsonFragment(['message' => 'Asistencia registrada.']);
+            ->assertStatus(201)
+            ->assertJsonFragment(['message' => 'Asistencia registrada.']);
 
         $this->assertDatabaseHas('asistencias', [
             'id_cliente' => $cliente->id_cliente,
-            'id_sede'    => $sede->id_sede,
+            'id_sede' => $sede->id_sede,
         ]);
     }
 
     public function test_registrar_asistencia_rechaza_duplicado_en_ventana(): void
     {
-        $sede    = $this->crearSede();
+        $sede = $this->crearSede();
         $this->crearAgentToken($sede);
         $cliente = $this->crearCliente($sede);
         $this->crearMembresia($cliente); // vigente
 
         $payload = [
             'id_cliente' => $cliente->id_cliente,
-            'id_sede'    => $sede->id_sede,
+            'id_sede' => $sede->id_sede,
             'fecha_hora' => now()->toDateTimeString(),
         ];
 
@@ -642,8 +650,8 @@ class BiometriaApiTest extends TestCase
 
         // Segunda marcación dentro de la ventana
         $this->postJson('/api/agente/asistencia', $payload, $this->headers())
-             ->assertStatus(409)
-             ->assertJsonFragment(['duplicado' => true]);
+            ->assertStatus(409)
+            ->assertJsonFragment(['duplicado' => true]);
 
         $this->assertDatabaseCount('asistencias', 1);
     }
@@ -658,20 +666,20 @@ class BiometriaApiTest extends TestCase
         // Restringir al cliente a sede2 únicamente
         DB::table('cliente_sede')->insert([
             'id_cliente' => $cliente->id_cliente,
-            'id_sede'    => $sede2->id_sede,
+            'id_sede' => $sede2->id_sede,
             'created_at' => now(),
             'updated_at' => now(),
         ]);
 
         $payload = [
             'id_cliente' => $cliente->id_cliente,
-            'id_sede'    => $sede1->id_sede,
+            'id_sede' => $sede1->id_sede,
             'fecha_hora' => now()->toDateTimeString(),
         ];
 
         $this->postJson('/api/agente/asistencia', $payload, $this->headers())
-             ->assertStatus(403)
-             ->assertJsonFragment(['message' => 'El cliente no tiene acceso a esta sede.']);
+            ->assertStatus(403)
+            ->assertJsonFragment(['message' => 'El cliente no tiene acceso a esta sede.']);
     }
 
     public function test_registrar_asistencia_rechaza_si_id_sede_no_coincide_con_token(): void
@@ -684,85 +692,85 @@ class BiometriaApiTest extends TestCase
         // El agente es de sede1 pero envía sede2 en el body → debe rechazarse
         $payload = [
             'id_cliente' => $cliente->id_cliente,
-            'id_sede'    => $sede2->id_sede,
+            'id_sede' => $sede2->id_sede,
             'fecha_hora' => now()->toDateTimeString(),
         ];
 
         $this->postJson('/api/agente/asistencia', $payload, $this->headers())
-             ->assertStatus(403);
+            ->assertStatus(403);
     }
 
     // ── 5. Regla de negocio: membresía vigente obligatoria ────────────────────
 
     public function test_registrar_asistencia_rechaza_cliente_sin_membresia(): void
     {
-        $sede    = $this->crearSede();
+        $sede = $this->crearSede();
         $this->crearAgentToken($sede);
         $cliente = $this->crearCliente($sede); // sin ninguna membresía
 
         $payload = [
             'id_cliente' => $cliente->id_cliente,
-            'id_sede'    => $sede->id_sede,
+            'id_sede' => $sede->id_sede,
             'fecha_hora' => now()->toDateTimeString(),
         ];
 
         $this->postJson('/api/agente/asistencia', $payload, $this->headers())
-             ->assertStatus(403)
-             ->assertJsonFragment([
-                 'permitido' => false,
-                 'motivo'    => 'sin_membresia',
-                 'mensaje'   => 'No tienes una membresía activa. Pasa por recepción para adquirir una.',
-             ]);
+            ->assertStatus(403)
+            ->assertJsonFragment([
+                'permitido' => false,
+                'motivo' => 'sin_membresia',
+                'mensaje' => 'No tienes una membresía activa. Pasa por recepción para adquirir una.',
+            ]);
 
         $this->assertDatabaseCount('asistencias', 0);
     }
 
     public function test_registrar_asistencia_rechaza_membresia_vencida(): void
     {
-        $sede    = $this->crearSede();
+        $sede = $this->crearSede();
         $this->crearAgentToken($sede);
         $cliente = $this->crearCliente($sede);
         $this->crearMembresia($cliente, now()->subDays(3)->toDateString()); // venció hace 3 días
 
         $payload = [
             'id_cliente' => $cliente->id_cliente,
-            'id_sede'    => $sede->id_sede,
+            'id_sede' => $sede->id_sede,
             'fecha_hora' => now()->toDateTimeString(),
         ];
 
         $this->postJson('/api/agente/asistencia', $payload, $this->headers())
-             ->assertStatus(403)
-             ->assertJsonFragment([
-                 'permitido' => false,
-                 'motivo'    => 'membresia_vencida',
-                 'mensaje'   => 'Tu membresía está vencida. Pasa por recepción para renovarla.',
-             ]);
+            ->assertStatus(403)
+            ->assertJsonFragment([
+                'permitido' => false,
+                'motivo' => 'membresia_vencida',
+                'mensaje' => 'Tu membresía está vencida. Pasa por recepción para renovarla.',
+            ]);
 
         $this->assertDatabaseCount('asistencias', 0);
     }
 
     public function test_registrar_asistencia_acepta_membresia_que_vence_hoy(): void
     {
-        $sede    = $this->crearSede();
+        $sede = $this->crearSede();
         $this->crearAgentToken($sede);
         $cliente = $this->crearCliente($sede);
         $this->crearMembresia($cliente, now()->toDateString()); // fecha_fin = hoy → vigente
 
         $payload = [
             'id_cliente' => $cliente->id_cliente,
-            'id_sede'    => $sede->id_sede,
+            'id_sede' => $sede->id_sede,
             'fecha_hora' => now()->toDateTimeString(),
         ];
 
         $this->postJson('/api/agente/asistencia', $payload, $this->headers())
-             ->assertStatus(201);
+            ->assertStatus(201);
 
         $this->assertDatabaseCount('asistencias', 1);
     }
 
     public function test_registrar_asistencia_usa_membresia_mas_reciente(): void
     {
-        $sede    = $this->crearSede();
+        $sede = $this->crearSede();
         $this->crearAgentToken($sede);
         $cliente = $this->crearCliente($sede);
         // Tuvo una vencida, pero renovó: la más reciente está vigente
@@ -771,27 +779,27 @@ class BiometriaApiTest extends TestCase
 
         $payload = [
             'id_cliente' => $cliente->id_cliente,
-            'id_sede'    => $sede->id_sede,
+            'id_sede' => $sede->id_sede,
             'fecha_hora' => now()->toDateTimeString(),
         ];
 
         $this->postJson('/api/agente/asistencia', $payload, $this->headers())
-             ->assertStatus(201);
+            ->assertStatus(201);
     }
 
     public function test_registrar_asistencia_rechaza_cliente_inactivo(): void
     {
-        $sede    = $this->crearSede();
+        $sede = $this->crearSede();
         $this->crearAgentToken($sede);
         $cliente = $this->crearCliente($sede, 'inactivo');
 
         $payload = [
             'id_cliente' => $cliente->id_cliente,
-            'id_sede'    => $sede->id_sede,
+            'id_sede' => $sede->id_sede,
             'fecha_hora' => now()->toDateTimeString(),
         ];
 
         $this->postJson('/api/agente/asistencia', $payload, $this->headers())
-             ->assertStatus(404);
+            ->assertStatus(404);
     }
 }

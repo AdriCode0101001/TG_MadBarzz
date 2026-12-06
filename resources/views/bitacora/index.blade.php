@@ -28,6 +28,13 @@
                             <option value="created" @selected(($filtros['evento'] ?? '') === 'created')>Creó</option>
                             <option value="updated" @selected(($filtros['evento'] ?? '') === 'updated')>Editó</option>
                             <option value="deleted" @selected(($filtros['evento'] ?? '') === 'deleted')>Eliminó</option>
+                            <option value="token_renovado" @selected(($filtros['evento'] ?? '') === 'token_renovado')>Renovó token</option>
+                            <option value="token_regenerado" @selected(($filtros['evento'] ?? '') === 'token_regenerado')>Regeneró token</option>
+                            <option value="enrolamiento_abierto" @selected(($filtros['evento'] ?? '') === 'enrolamiento_abierto')>Abrió enrolamiento</option>
+                            <option value="huella_grabada" @selected(($filtros['evento'] ?? '') === 'huella_grabada')>Grabó huella</option>
+                            <option value="huella_reemplazada" @selected(($filtros['evento'] ?? '') === 'huella_reemplazada')>Reemplazó huella</option>
+                            <option value="sincronizacion_huellas" @selected(($filtros['evento'] ?? '') === 'sincronizacion_huellas')>Descargó huellas</option>
+                            <option value="asistencia_manual" @selected(($filtros['evento'] ?? '') === 'asistencia_manual')>Asistencia manual</option>
                         </select>
                     </div>
                     <div class="col-6 col-md-3">

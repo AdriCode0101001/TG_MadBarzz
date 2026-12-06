@@ -9,7 +9,7 @@ use Spatie\Activitylog\Traits\LogsActivity;
 
 class Membresia extends Model
 {
-     use SoftDeletes, LogsActivity;
+    use LogsActivity, SoftDeletes;
 
     public function getActivitylogOptions(): LogOptions
     {
@@ -21,6 +21,7 @@ class Membresia extends Model
     }
 
     protected $table = 'membresias';
+
     protected $primaryKey = 'id_membresia';
 
     protected $fillable = [
@@ -28,9 +29,9 @@ class Membresia extends Model
         'precio',
     ];
 
-public function clientes()
-{
-    return $this->belongsToMany(Cliente::class, 'membresia_cliente', 'id_membresia', 'id_cliente')
-                ->wherePivot('fecha_fin', '>=', now());
-}
+    public function clientes()
+    {
+        return $this->belongsToMany(Cliente::class, 'membresia_cliente', 'id_membresia', 'id_cliente')
+            ->wherePivot('fecha_fin', '>=', now()->toDateString());
+    }
 }

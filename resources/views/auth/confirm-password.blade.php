@@ -31,6 +31,13 @@
 
           <button type="submit" class="mb-submit"><i class="fa-solid fa-lock me-2"></i> Confirmar</button>
         </form>
+
+        <p class="mb-auth-foot"><a href="{{ route('dashboard') }}"><i class="fa-solid fa-arrow-left me-1"></i> Volver al panel sin confirmar</a></p>
+
+        <form method="POST" action="{{ route('logout') }}">
+          @csrf
+          <button type="submit" class="mb-submit"><i class="fa-solid fa-right-from-bracket me-2"></i> Cerrar sesión</button>
+        </form>
       </div>
     </div>
 

@@ -14,7 +14,7 @@ class ClienteApiController extends Controller
 {
     private function resolveCliente(Request $request): Cliente|JsonResponse
     {
-        if (!$request->user()->hasRole('Cliente')) {
+        if (! $request->user()->hasRole('Cliente')) {
             return response()->json(['message' => 'Acceso denegado.'], 403);
         }
 
@@ -22,7 +22,7 @@ class ClienteApiController extends Controller
             ->where('id_usuario', $request->user()->id)
             ->first();
 
-        if (!$cliente) {
+        if (! $cliente) {
             return response()->json(['message' => 'Perfil de cliente no encontrado.'], 404);
         }
 
@@ -38,11 +38,11 @@ class ClienteApiController extends Controller
         }
 
         return response()->json([
-            'nombre'         => $result->persona->nombre_completo ?? $request->user()->name,
-            'email'          => $request->user()->email,
+            'nombre' => $result->persona->nombre_completo ?? $request->user()->name,
+            'email' => $request->user()->email,
             'dias_asistidos' => $result->dias_asistidos,
-            'estado'         => $result->estado,
-            'telegram'       => $result->persona->telegram_chat_id ? 'vinculado' : 'no vinculado',
+            'estado' => $result->estado,
+            'telegram' => $result->persona->telegram_chat_id ? 'vinculado' : 'no vinculado',
         ]);
     }
 
@@ -56,24 +56,24 @@ class ClienteApiController extends Controller
 
         $mc = MembresiaCliente::with('membresia')
             ->where('id_cliente', $result->id_cliente)
-            ->where('fecha_fin', '>=', now())
+            ->where('fecha_fin', '>=', now()->toDateString())
             ->where('estado', 'activa')
             ->orderBy('fecha_fin', 'desc')
             ->first();
 
-        if (!$mc) {
+        if (! $mc) {
             return response()->json(['membresia' => null]);
         }
 
         return response()->json([
             'membresia' => [
-                'tipo'             => $mc->membresia->tipo_membresia ?? null,
-                'precio_base'      => $mc->membresia->precio ?? null,
-                'precio_final'     => $mc->precio_final,
-                'descuento'        => $mc->descuento,
+                'tipo' => $mc->membresia->tipo_membresia ?? null,
+                'precio_base' => $mc->membresia->precio ?? null,
+                'precio_final' => $mc->precio_final,
+                'descuento' => $mc->descuento,
                 'nombre_descuento' => $mc->nombre_descuento,
-                'fecha_inicio'     => $mc->fecha_inicio,
-                'fecha_fin'        => $mc->fecha_fin,
+                'fecha_inicio' => $mc->fecha_inicio,
+                'fecha_fin' => $mc->fecha_fin,
             ],
         ]);
     }

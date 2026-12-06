@@ -87,6 +87,43 @@
             </div>
         </div>
 
+        {{-- ---------- Enrolamiento de huella (Administrador y Recepcionista) ---------- --}}
+        @if (Auth::user()->hasRole('Administrador') || Auth::user()->hasRole('Recepcionista'))
+            <div class="col-12">
+                <x-ventana-enrolamiento :cliente="$cliente" />
+            </div>
+        @endif
+
+        {{-- ---------- Registro manual de asistencia (Administrador y Recepcionista; último recurso) ---------- --}}
+        @if (Auth::user()->hasRole('Administrador') || Auth::user()->hasRole('Recepcionista'))
+            <div class="col-12">
+                <div class="card">
+                    <div class="card-header"><h5 class="mb-0"><i class="fa-solid fa-hand-pointer me-2"></i>Registrar asistencia a mano</h5></div>
+                    <div class="card-body">
+                        <p class="text-muted small mb-3">
+                            Úsalo solo si falló la huella y el QR. Exige membresía vigente y pagada, y una sola
+                            asistencia por día. Queda marcada como <strong>manual</strong> con tu nombre en el historial y en la bitácora.
+                        </p>
+                        <form method="POST" action="{{ route('clientes.asistencia_manual', $cliente->id_cliente) }}" class="row g-2 align-items-end">
+                            @csrf
+                            <div class="col-md-8">
+                                <label for="motivo_manual" class="form-label small mb-1">Motivo (opcional)</label>
+                                <input type="text" id="motivo_manual" name="motivo" maxlength="255"
+                                       class="form-control @error('motivo') is-invalid @enderror"
+                                       placeholder="Ej.: huella no reconocida por manos con magnesio" value="{{ old('motivo') }}">
+                                @error('motivo') <div class="invalid-feedback">{{ $message }}</div> @enderror
+                            </div>
+                            <div class="col-md-4">
+                                <button type="submit" class="btn btn-primary w-100">
+                                    <i class="fa-solid fa-check"></i> Registrar asistencia de hoy
+                                </button>
+                            </div>
+                        </form>
+                    </div>
+                </div>
+            </div>
+        @endif
+
         {{-- ---------- Últimos pagos ---------- --}}
         <div class="col-lg-6">
             <div class="card h-100">
@@ -127,12 +164,25 @@
                         <div class="table-responsive">
                             <table class="table table-sm mb-0">
                                 <thead>
-                                    <tr><th>Fecha y hora</th></tr>
+                                    <tr><th>Fecha y hora</th><th>Origen</th></tr>
                                 </thead>
                                 <tbody>
                                     @foreach ($asistencias->sortByDesc('fecha_hora_entrada')->take(10) as $asistencia)
                                         <tr>
                                             <td>{{ \Carbon\Carbon::parse($asistencia->fecha_hora_entrada)->format('d/m/Y H:i') }}</td>
+                                            <td>
+                                                @if ($asistencia->esManual())
+                                                    <span class="badge bg-warning text-dark" title="Registrada a mano">
+                                                        <i class="fa-solid fa-hand-pointer"></i> Manual
+                                                    </span>
+                                                    <div class="small text-muted">
+                                                        por {{ $asistencia->registrador?->nombreCompletoConApellido() ?: ($asistencia->registrador?->name ?? 'personal') }}
+                                                        @if ($asistencia->motivo) — {{ $asistencia->motivo }} @endif
+                                                    </div>
+                                                @else
+                                                    <span class="text-muted small">Automática</span>
+                                                @endif
+                                            </td>
                                         </tr>
                                     @endforeach
                                 </tbody>

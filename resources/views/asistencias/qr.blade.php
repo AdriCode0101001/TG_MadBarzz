@@ -298,6 +298,12 @@
             var inicial = (trasera || camaras[0]).id;
             $sel.value = inicial;
 
+            // La plantilla convierte el <select> con bootstrap-select antes de
+            // que existan las opciones: hay que redibujarlo o queda vacío.
+            if (window.jQuery && jQuery.fn.selectpicker) {
+                jQuery($sel).selectpicker('refresh');
+            }
+
             $sel.addEventListener('change', function () { cambiarCamara($sel.value); });
             $boton.addEventListener('click', function () { iniciar($sel.value); });
 

@@ -48,21 +48,21 @@ class EntrenadorFotoHomeTest extends TestCase
         $s = self::$seq;
 
         return array_merge([
-            'nombre_completo'       => "Entrenador Test {$s}",
-            'apellido_paterno'      => 'Apellido',
-            'apellido_materno'      => 'Materno',
-            'ci'                    => "CIENT{$s}",
-            'telefono'              => "+59171000{$s}",
-            'genero'                => 'masculino',
-            'fecha_nacimiento'      => '1990-01-01',
-            'name'                  => "entrenador{$s}",
-            'email'                 => "entrenador{$s}@madbarzz.test",
-            'password'              => 'password123',
+            'nombre_completo' => "Entrenador Test {$s}",
+            'apellido_paterno' => 'Apellido',
+            'apellido_materno' => 'Materno',
+            'ci' => "CIENT{$s}",
+            'telefono' => "+59171000{$s}",
+            'genero' => 'masculino',
+            'fecha_nacimiento' => '1990-01-01',
+            'name' => "entrenador{$s}",
+            'email' => "entrenador{$s}@madbarzz.test",
+            'password' => 'password123',
             'password_confirmation' => 'password123',
-            'especialidad'          => ['Calistenia'],
-            'experiencia'           => '5 años',
-            'disponibilidad'        => ['Lunes', 'Martes'],
-            'estado'                => 'activo',
+            'especialidad' => ['Calistenia'],
+            'experiencia' => '5 años',
+            'disponibilidad' => ['Lunes', 'Martes'],
+            'estado' => 'activo',
         ], $overrides);
     }
 
@@ -95,7 +95,7 @@ class EntrenadorFotoHomeTest extends TestCase
 
         // Sin actingAs: invitado real, la ruta debe ser pública.
         $this->get(route('entrenadores.foto_publica', $entrenador->id_entrenador))
-             ->assertStatus(200);
+            ->assertStatus(200);
     }
 
     public function test_administrador_puede_reemplazar_la_foto_de_un_entrenador(): void
@@ -166,16 +166,16 @@ class EntrenadorFotoHomeTest extends TestCase
 
         $this->actingAs($admin)->post('/entrenadores', $this->payloadEntrenador([
             'nombre_completo' => 'Carlos Fuerte',
-            'foto'            => UploadedFile::fake()->image('carlos.jpg'),
+            'foto' => UploadedFile::fake()->image('carlos.jpg'),
         ]));
 
         $entrenador = Entrenador::firstOrFail();
         $urlFoto = route('entrenadores.foto_publica', $entrenador->id_entrenador);
 
         $this->get('/')
-             ->assertStatus(200)
-             ->assertSee('Carlos Fuerte')
-             ->assertSee($urlFoto, false);
+            ->assertStatus(200)
+            ->assertSee('Carlos Fuerte')
+            ->assertSee($urlFoto, false);
     }
 
     public function test_un_entrenador_sin_foto_muestra_su_inicial_en_la_home(): void
@@ -187,9 +187,9 @@ class EntrenadorFotoHomeTest extends TestCase
         ]));
 
         $this->get('/')
-             ->assertStatus(200)
-             ->assertSee('Beatriz Sin Foto')
-             ->assertSee('mb-marquee-avatar', false);
+            ->assertStatus(200)
+            ->assertSee('Beatriz Sin Foto')
+            ->assertSee('mb-marquee-avatar', false);
     }
 
     public function test_un_entrenador_inactivo_no_aparece_en_la_home(): void
@@ -198,7 +198,7 @@ class EntrenadorFotoHomeTest extends TestCase
 
         $this->actingAs($admin)->post('/entrenadores', $this->payloadEntrenador([
             'nombre_completo' => 'Inactivo Nunca Visible',
-            'estado'          => 'inactivo',
+            'estado' => 'inactivo',
         ]));
 
         $this->get('/')->assertStatus(200)->assertDontSee('Inactivo Nunca Visible');
@@ -207,8 +207,8 @@ class EntrenadorFotoHomeTest extends TestCase
     public function test_sin_entrenadores_activos_se_oculta_la_seccion_del_marquee(): void
     {
         $this->get('/')
-             ->assertStatus(200)
-             ->assertDontSee('marquee_text', false);
+            ->assertStatus(200)
+            ->assertDontSee('marquee_text', false);
     }
 
     public function test_agregar_un_segundo_entrenador_activo_aparece_solo_en_la_home(): void
@@ -230,38 +230,39 @@ class EntrenadorFotoHomeTest extends TestCase
 
         $rolCliente = Rol::firstOrCreate(['nombre' => 'Cliente']);
         $user = User::factory()->create([
-            'rol_id'  => $rolCliente->id,
+            'rol_id' => $rolCliente->id,
             'id_sede' => $sede->id_sede,
-            'foto'    => 'fotos_perfil/cliente-existente.jpg',
+            'foto' => 'fotos_perfil/cliente-existente.jpg',
         ]);
 
         $persona = Persona::create([
-            'nombre_completo'  => 'Cliente Con Foto',
+            'nombre_completo' => 'Cliente Con Foto',
             'apellido_paterno' => 'Test',
             'apellido_materno' => 'Test',
-            'ci'               => 'CIKIOSKO1',
-            'telefono'         => '+59171009999',
-            'genero'           => 'masculino',
+            'ci' => 'CIKIOSKO1',
+            'telefono' => '+59171009999',
+            'genero' => 'masculino',
             'fecha_nacimiento' => '1990-01-01',
         ]);
 
         $cliente = Cliente::create([
-            'id_persona'     => $persona->id_persona,
-            'id_usuario'     => $user->id,
-            'estado'         => 'activo',
+            'id_persona' => $persona->id_persona,
+            'id_usuario' => $user->id,
+            'estado' => 'activo',
             'dias_asistidos' => 0,
-            'id_sede'        => $sede->id_sede,
+            'id_sede' => $sede->id_sede,
         ]);
 
         $operador = User::factory()->create([
-            'rol_id'  => Rol::firstOrCreate(['nombre' => 'Recepcionista'])->id,
+            'rol_id' => Rol::firstOrCreate(['nombre' => 'Recepcionista'])->id,
             'id_sede' => $sede->id_sede,
         ]);
 
         $this->actingAs($operador)
-             ->postJson('/asistencias-qr', ['qr_token' => $cliente->qr_token])
-             ->assertStatus(200)
-             ->assertJsonPath('cliente.foto', asset('fotos_perfil/cliente-existente.jpg'));
+            ->postJson('/asistencias-qr', ['qr_token' => $cliente->qr_token])
+            ->assertStatus(200)
+             // La foto está en el disco privado: va por la ruta autenticada.
+            ->assertJsonPath('cliente.foto', route('usuario.foto', $user->id));
     }
 
     // ── 4. La pantalla de gestión de imágenes de la home sigue funcionando ───
@@ -271,9 +272,9 @@ class EntrenadorFotoHomeTest extends TestCase
         $admin = $this->admin();
 
         $this->actingAs($admin)
-             ->get('/configuracion/imagenes-home')
-             ->assertStatus(200)
-             ->assertSee('Hero / Carrusel')
-             ->assertDontSee('Marquee de Entrenadores'); // ya no gestiona imágenes fijas: son fotos reales
+            ->get('/configuracion/imagenes-home')
+            ->assertStatus(200)
+            ->assertSee('Hero / Carrusel')
+            ->assertDontSee('Marquee de Entrenadores'); // ya no gestiona imágenes fijas: son fotos reales
     }
 }

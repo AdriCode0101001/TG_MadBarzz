@@ -21,7 +21,7 @@ class PasswordMinimoTest extends TestCase
     private function admin(): User
     {
         return User::factory()->create([
-            'rol_id'  => Rol::firstOrCreate(['nombre' => 'Administrador'])->id,
+            'rol_id' => Rol::firstOrCreate(['nombre' => 'Administrador'])->id,
             'id_sede' => Sede::firstOrCreate(['nombre' => 'Sede Principal'])->id_sede,
         ]);
     }
@@ -29,12 +29,12 @@ class PasswordMinimoTest extends TestCase
     private function datosPersonaBase(string $ci, string $telefono): array
     {
         return [
-            'nombre_completo'  => 'Persona Prueba',
+            'nombre_completo' => 'Persona Prueba',
             'apellido_paterno' => 'Test',
             'apellido_materno' => 'Password',
-            'ci'               => $ci,
-            'telefono'         => $telefono,
-            'genero'           => 'masculino',
+            'ci' => $ci,
+            'telefono' => $telefono,
+            'genero' => 'masculino',
             'fecha_nacimiento' => '1990-01-01',
         ];
     }
@@ -45,11 +45,11 @@ class PasswordMinimoTest extends TestCase
     {
         $this->actingAs($this->admin())
             ->post(route('users.store'), [
-                'name'                  => 'usuario.corto',
-                'email'                 => 'corto@test.com',
-                'password'              => '1234567', // 7 caracteres
+                'name' => 'usuario.corto',
+                'email' => 'corto@test.com',
+                'password' => '1234567', // 7 caracteres
                 'password_confirmation' => '1234567',
-                'rol_id'                => Rol::firstOrCreate(['nombre' => 'Recepcionista'])->id,
+                'rol_id' => Rol::firstOrCreate(['nombre' => 'Recepcionista'])->id,
             ])
             ->assertSessionHasErrors('password');
 
@@ -60,11 +60,11 @@ class PasswordMinimoTest extends TestCase
     {
         $this->actingAs($this->admin())
             ->post(route('users.store'), [
-                'name'                  => 'usuario.valido',
-                'email'                 => 'valido@test.com',
-                'password'              => '12345678', // 8 caracteres exactos
-                'password_confirmation' => '12345678',
-                'rol_id'                => Rol::firstOrCreate(['nombre' => 'Recepcionista'])->id,
+                'name' => 'usuario.valido',
+                'email' => 'valido@test.com',
+                'password' => 'abcd1234', // 8 caracteres exactos
+                'password_confirmation' => 'abcd1234',
+                'rol_id' => Rol::firstOrCreate(['nombre' => 'Recepcionista'])->id,
             ])
             ->assertSessionDoesntHaveErrors('password');
 
@@ -79,10 +79,10 @@ class PasswordMinimoTest extends TestCase
             ->post(route('clientes.store'), array_merge(
                 $this->datosPersonaBase('CIPW1', '+59171000001'),
                 [
-                    'email'                 => 'clientecorto@test.com',
-                    'password'              => 'corta12',
+                    'email' => 'clientecorto@test.com',
+                    'password' => 'corta12',
                     'password_confirmation' => 'corta12',
-                    'estado'                => 'activo',
+                    'estado' => 'activo',
                 ]
             ))
             ->assertSessionHasErrors('password');
@@ -94,10 +94,10 @@ class PasswordMinimoTest extends TestCase
             ->post(route('clientes.store'), array_merge(
                 $this->datosPersonaBase('CIPW2', '+59171000002'),
                 [
-                    'email'                 => 'clientevalido@test.com',
-                    'password'              => 'valida12',
+                    'email' => 'clientevalido@test.com',
+                    'password' => 'valida12',
                     'password_confirmation' => 'valida12',
-                    'estado'                => 'activo',
+                    'estado' => 'activo',
                 ]
             ))
             ->assertSessionDoesntHaveErrors('password');
@@ -109,11 +109,11 @@ class PasswordMinimoTest extends TestCase
     {
         $response = $this->actingAs($this->admin())
             ->post(route('users.store'), [
-                'name'                  => 'usuario.mensaje',
-                'email'                 => 'mensaje@test.com',
-                'password'              => 'corta1',
+                'name' => 'usuario.mensaje',
+                'email' => 'mensaje@test.com',
+                'password' => 'corta1',
                 'password_confirmation' => 'corta1',
-                'rol_id'                => Rol::firstOrCreate(['nombre' => 'Recepcionista'])->id,
+                'rol_id' => Rol::firstOrCreate(['nombre' => 'Recepcionista'])->id,
             ]);
 
         $response->assertSessionHasErrors('password');

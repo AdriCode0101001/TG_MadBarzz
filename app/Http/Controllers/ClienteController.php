@@ -2,13 +2,12 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Asistencia;
 use App\Models\Cliente;
+use App\Models\Pago;
 use App\Models\Persona;
 use App\Models\Rol;
 use App\Models\User;
-use App\Models\MembresiaCliente;
-use App\Models\Asistencia;
-use App\Models\Pago;
 use App\Services\UsernameService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
@@ -19,32 +18,31 @@ use Illuminate\Validation\Rules\Password;
 class ClienteController extends Controller
 {
     // INDEX
-public function index(Request $request)
-{
-    $buscar = $request->input('buscar');
+    public function index(Request $request)
+    {
+        $buscar = $request->input('buscar');
 
-    // withCount('huellas'): la columna "Huella" del listado necesita saber
-    // si el cliente tiene alguna enrolada (y cuántas) — con withCount es UNA
-    // sola consulta agregada para las 20 filas de la página, en vez de una
-    // consulta por cliente (N+1) si cada fila preguntara $cliente->huellas
-    // por su cuenta.
-    $clientes = Cliente::with(['persona', 'user'])
-        ->withCount('huellas')
-        ->when($buscar, function($query, $buscar) {
-            $query->whereHas('persona', function($q) use ($buscar) {
-                $q->whereRaw("CONCAT(nombre_completo, ' ', apellido_paterno, ' ', apellido_materno) LIKE ?", ["%{$buscar}%"])
-                  ->orWhere('ci', 'LIKE', "%{$buscar}%");
-            })->orWhereHas('user', function($q) use ($buscar) {
-                $q->where('email', 'LIKE', "%{$buscar}%");
-            });
-        })
-        ->orderByDesc('id_cliente')
-        ->paginate(20)
-        ->withQueryString();
+        // withCount('huellas'): la columna "Huella" del listado necesita saber
+        // si el cliente tiene alguna enrolada (y cuántas) — con withCount es UNA
+        // sola consulta agregada para las 20 filas de la página, en vez de una
+        // consulta por cliente (N+1) si cada fila preguntara $cliente->huellas
+        // por su cuenta.
+        $clientes = Cliente::with(['persona', 'user'])
+            ->withCount('huellas')
+            ->when($buscar, function ($query, $buscar) {
+                $query->whereHas('persona', function ($q) use ($buscar) {
+                    $q->whereRaw("CONCAT(nombre_completo, ' ', apellido_paterno, ' ', apellido_materno) LIKE ?", ["%{$buscar}%"])
+                        ->orWhere('ci', 'LIKE', "%{$buscar}%");
+                })->orWhereHas('user', function ($q) use ($buscar) {
+                    $q->where('email', 'LIKE', "%{$buscar}%");
+                });
+            })
+            ->orderByDesc('id_cliente')
+            ->paginate(20)
+            ->withQueryString();
 
-    return view('clientes.index', compact('clientes'));
-}
-
+        return view('clientes.index', compact('clientes'));
+    }
 
     // CREATE
     public function create()
@@ -59,20 +57,20 @@ public function index(Request $request)
         // middleware NormalizarTelefono (arma codigo+numero en el servidor).
         $request->validate([
             // Persona
-            'nombre_completo'    => 'required|string|max:255',
-            'apellido_paterno'   => 'required|string|max:255',
-            'apellido_materno'   => 'required|string|max:255',
-            'ci'                 => 'required|unique:personas,ci',
-            'telefono'           => 'required|regex:/^\+\d{7,15}$/|unique:personas,telefono',
-            'genero'             => 'required|in:masculino,femenino,otro',
-            'fecha_nacimiento'   => 'required|date',
+            'nombre_completo' => 'required|string|max:255',
+            'apellido_paterno' => 'required|string|max:255',
+            'apellido_materno' => 'required|string|max:255',
+            'ci' => 'required|unique:personas,ci',
+            'telefono' => 'required|regex:/^\+\d{7,15}$/|unique:personas,telefono',
+            'genero' => 'required|in:masculino,femenino,otro',
+            'fecha_nacimiento' => 'required|date',
 
             // Usuario (el username NO se valida: se genera automáticamente)
-            'email'              => 'required|email|unique:users,email',
-            'password'           => ['required', 'string', 'confirmed', Password::defaults()],
+            'email' => 'required|email|unique:users,email',
+            'password' => ['required', 'string', 'confirmed', Password::defaults()],
 
             // Cliente (dias_asistidos y huella_digital ya no vienen del formulario)
-            'estado'             => 'required|in:activo,inactivo',
+            'estado' => 'required|in:activo,inactivo',
 
             // Grupo 3 legal, parte 2: consentimiento de huella (adulto) o del
             // tutor (menor) — ver aplicarConsentimientoHuella(). Ninguno de
@@ -80,35 +78,35 @@ public function index(Request $request)
             // crear sin huella habilitada), pero SI se tilda "el tutor
             // autoriza", los datos del tutor pasan a ser obligatorios.
             'consentimiento_huella' => ['nullable', 'boolean'],
-            'consentimiento_tutor'  => ['nullable', 'boolean'],
-            'tutor_nombre'          => ['nullable', 'string', 'max:255', 'required_if:consentimiento_tutor,1'],
-            'tutor_ci'              => ['nullable', 'regex:/^[A-Za-z0-9\-]{5,15}$/', 'required_if:consentimiento_tutor,1'],
+            'consentimiento_tutor' => ['nullable', 'boolean'],
+            'tutor_nombre' => ['nullable', 'string', 'max:255', 'required_if:consentimiento_tutor,1'],
+            'tutor_ci' => ['nullable', 'regex:/^[A-Za-z0-9\-]{5,15}$/', 'required_if:consentimiento_tutor,1'],
         ], [
             'tutor_nombre.required_if' => 'El nombre del tutor es obligatorio para autorizar la huella de un menor.',
-            'tutor_ci.required_if'     => 'La CI del tutor es obligatoria para autorizar la huella de un menor.',
-            'tutor_ci.regex'           => 'La cédula de identidad del tutor no tiene un formato válido.',
+            'tutor_ci.required_if' => 'La CI del tutor es obligatoria para autorizar la huella de un menor.',
+            'tutor_ci.regex' => 'La cédula de identidad del tutor no tiene un formato válido.',
         ]);
 
         $persona = Persona::create([
-            'nombre_completo'    => $request->nombre_completo,
-            'apellido_paterno'   => $request->apellido_paterno,
-            'apellido_materno'   => $request->apellido_materno,
-            'ci'                 => $request->ci,
-            'telefono'           => $request->telefono,
-            'genero'             => $request->genero,
-            'fecha_nacimiento'   => $request->fecha_nacimiento,
+            'nombre_completo' => $request->nombre_completo,
+            'apellido_paterno' => $request->apellido_paterno,
+            'apellido_materno' => $request->apellido_materno,
+            'ci' => $request->ci,
+            'telefono' => $request->telefono,
+            'genero' => $request->genero,
+            'fecha_nacimiento' => $request->fecha_nacimiento,
         ]);
 
         $usuario = User::create([
             // Username generado: primer nombre.apellido paterno.inicial materno
-            'name'     => $usernames->generar(
+            'name' => $usernames->generar(
                 $request->nombre_completo,
                 $request->apellido_paterno,
                 $request->apellido_materno
             ),
-            'email'    => $request->email,
+            'email' => $request->email,
             'password' => Hash::make($request->password),
-            'rol_id'   => Rol::firstOrCreate(['nombre' => 'Cliente'])->id,
+            'rol_id' => Rol::firstOrCreate(['nombre' => 'Cliente'])->id,
             // Verificado de entrada: lo da de alta el personal en persona, no
             // hace falta que confirme su correo (el
             // auto-registro público está desactivado).
@@ -118,20 +116,19 @@ public function index(Request $request)
             // defecto aunque Cliente.id_sede sea otra (BelongsToSede la toma
             // de Auth::user()->id_sede más abajo), y SedeScope lo dejaría
             // sin ver su propio registro en cuanto la sede real no sea la 1.
-            'id_sede'  => Auth::user()->id_sede,
+            'id_sede' => Auth::user()->id_sede,
         ]);
 
         Cliente::create([
-            'id_persona'     => $persona->id_persona,
+            'id_persona' => $persona->id_persona,
             'dias_asistidos' => 0, // siempre 0 al crear: el cliente recién empieza
-            'estado'         => $request->estado,
-            'id_usuario'     => $usuario->id,
-            ...$this->datosConsentimientoHuella($request, new Cliente(), $request->fecha_nacimiento),
+            'estado' => $request->estado,
+            'id_usuario' => $usuario->id,
+            ...$this->datosConsentimientoHuella($request, new Cliente, $request->fecha_nacimiento),
         ]);
 
         return redirect()->route('clientes.index')->with('success', 'Cliente, persona y usuario registrados correctamente.');
     }
-
 
     // EDIT
     public function edit($id)
@@ -140,7 +137,7 @@ public function index(Request $request)
         // únicamente) — ver clientes/edit.blade.php y HuellaController.
         $cliente = Cliente::with(['persona', 'user', 'huellas'])->findOrFail($id);
 
-        if (!$cliente->persona || !$cliente->user) {
+        if (! $cliente->persona || ! $cliente->user) {
             return redirect()->route('clientes.index')->with('error', 'Este cliente no tiene relaciones completas.');
         }
 
@@ -163,51 +160,51 @@ public function index(Request $request)
         }
 
         $request->validate([
-            'nombre_completo'    => 'required|string|max:255',
-            'apellido_paterno'   => 'required|string|max:255',
-            'apellido_materno'   => 'required|string|max:255',
-            'ci'                 => 'required|unique:personas,ci,' . $persona->id_persona . ',id_persona',
-            'telefono'           => 'required|regex:/^\+\d{7,15}$/|unique:personas,telefono,' . $persona->id_persona . ',id_persona',
-            'genero'             => 'required|in:masculino,femenino,otro',
-            'fecha_nacimiento'   => 'required|date',
+            'nombre_completo' => 'required|string|max:255',
+            'apellido_paterno' => 'required|string|max:255',
+            'apellido_materno' => 'required|string|max:255',
+            'ci' => 'required|unique:personas,ci,'.$persona->id_persona.',id_persona',
+            'telefono' => 'required|regex:/^\+\d{7,15}$/|unique:personas,telefono,'.$persona->id_persona.',id_persona',
+            'genero' => 'required|in:masculino,femenino,otro',
+            'fecha_nacimiento' => 'required|date',
 
             // El username sí es editable aquí, pero debe ser único
-            'name'               => 'required|string|max:100|unique:users,name,' . $usuario->id . ',id',
-            'email'              => 'required|email|unique:users,email,' . $usuario->id . ',id',
+            'name' => 'required|string|max:100|unique:users,name,'.$usuario->id.',id',
+            'email' => 'required|email|unique:users,email,'.$usuario->id.',id',
 
-            'dias_asistidos'     => 'required|integer|min:0',
-            'estado'             => 'required|in:activo,inactivo',
+            'dias_asistidos' => 'required|integer|min:0',
+            'estado' => 'required|in:activo,inactivo',
 
             // Opcional acá (cambiar contraseña de un cliente desde su
             // edición): si se manda, respeta la misma política mínima que
             // el resto de los formularios de contraseña. Sin 'confirmed':
             // este formulario no tiene campo de confirmación (un solo
             // input "Nueva contraseña", ver clientes/edit.blade.php).
-            'password'           => ['nullable', 'string', Password::defaults()],
+            'password' => ['nullable', 'string', Password::defaults()],
 
             // Grupo 3 legal, parte 2 — ver el mismo bloque en store().
             'consentimiento_huella' => ['nullable', 'boolean'],
-            'consentimiento_tutor'  => ['nullable', 'boolean'],
-            'tutor_nombre'          => ['nullable', 'string', 'max:255', 'required_if:consentimiento_tutor,1'],
-            'tutor_ci'              => ['nullable', 'regex:/^[A-Za-z0-9\-]{5,15}$/', 'required_if:consentimiento_tutor,1'],
+            'consentimiento_tutor' => ['nullable', 'boolean'],
+            'tutor_nombre' => ['nullable', 'string', 'max:255', 'required_if:consentimiento_tutor,1'],
+            'tutor_ci' => ['nullable', 'regex:/^[A-Za-z0-9\-]{5,15}$/', 'required_if:consentimiento_tutor,1'],
         ], [
             'tutor_nombre.required_if' => 'El nombre del tutor es obligatorio para autorizar la huella de un menor.',
-            'tutor_ci.required_if'     => 'La CI del tutor es obligatoria para autorizar la huella de un menor.',
-            'tutor_ci.regex'           => 'La cédula de identidad del tutor no tiene un formato válido.',
+            'tutor_ci.required_if' => 'La CI del tutor es obligatoria para autorizar la huella de un menor.',
+            'tutor_ci.regex' => 'La cédula de identidad del tutor no tiene un formato válido.',
         ]);
 
         $persona->update([
-            'nombre_completo'    => $request->nombre_completo,
-            'apellido_paterno'   => $request->apellido_paterno,
-            'apellido_materno'   => $request->apellido_materno,
-            'ci'                 => $request->ci,
-            'telefono'           => $request->telefono,
-            'genero'             => $request->genero,
-            'fecha_nacimiento'   => $request->fecha_nacimiento,
+            'nombre_completo' => $request->nombre_completo,
+            'apellido_paterno' => $request->apellido_paterno,
+            'apellido_materno' => $request->apellido_materno,
+            'ci' => $request->ci,
+            'telefono' => $request->telefono,
+            'genero' => $request->genero,
+            'fecha_nacimiento' => $request->fecha_nacimiento,
         ]);
 
         $usuario->update([
-            'name'  => $request->name,
+            'name' => $request->name,
             'email' => $request->email,
         ]);
 
@@ -219,7 +216,7 @@ public function index(Request $request)
 
         $cliente->update([
             'dias_asistidos' => $request->dias_asistidos,
-            'estado'         => $request->estado,
+            'estado' => $request->estado,
             ...$this->datosConsentimientoHuella($request, $cliente, $request->fecha_nacimiento),
         ]);
 
@@ -260,9 +257,9 @@ public function index(Request $request)
             $tutorAutoriza = $request->boolean('consentimiento_tutor');
 
             return [
-                'tutor_nombre'             => $tutorAutoriza ? $request->tutor_nombre : null,
-                'tutor_ci'                 => $tutorAutoriza ? $request->tutor_ci : null,
-                'consentimiento_tutor_en'  => $tutorAutoriza ? ($cliente->consentimiento_tutor_en ?? now()) : null,
+                'tutor_nombre' => $tutorAutoriza ? $request->tutor_nombre : null,
+                'tutor_ci' => $tutorAutoriza ? $request->tutor_ci : null,
+                'consentimiento_tutor_en' => $tutorAutoriza ? ($cliente->consentimiento_tutor_en ?? now()) : null,
                 'consentimiento_huella_en' => $tutorAutoriza ? ($cliente->consentimiento_huella_en ?? now()) : null,
             ];
         }
@@ -270,9 +267,9 @@ public function index(Request $request)
         $clienteAutoriza = $request->boolean('consentimiento_huella');
 
         return [
-            'tutor_nombre'             => null,
-            'tutor_ci'                 => null,
-            'consentimiento_tutor_en'  => null,
+            'tutor_nombre' => null,
+            'tutor_ci' => null,
+            'consentimiento_tutor_en' => null,
             'consentimiento_huella_en' => $clienteAutoriza ? ($cliente->consentimiento_huella_en ?? now()) : null,
         ];
     }
@@ -321,18 +318,17 @@ public function index(Request $request)
 
         // Membresía activa más reciente (vigente por fecha y con pago registrado)
         $membresia = $cliente->membresias()
-                            ->wherePivot('fecha_fin', '>=', now())
-                            ->wherePivot('estado', 'activa')
-                            ->orderByPivot('fecha_fin', 'desc')
-                            ->first();
+            ->wherePivot('fecha_fin', '>=', now()->toDateString())
+            ->wherePivot('estado', 'activa')
+            ->orderByPivot('fecha_fin', 'desc')
+            ->first();
 
         // Asistencias
-        $asistencias = Asistencia::where('id_cliente', $cliente->id_cliente)->get();
+        $asistencias = Asistencia::with('registrador')->where('id_cliente', $cliente->id_cliente)->get();
 
         // Pagos
         $pagos = Pago::where('id_cliente', $cliente->id_cliente)->get();
 
         return view('clientes.show', compact('cliente', 'membresia', 'asistencias', 'pagos'));
     }
-
 }

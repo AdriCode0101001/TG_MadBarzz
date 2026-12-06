@@ -35,9 +35,9 @@ class AsistenciaQrController extends Controller
             ->where('qr_token', $request->qr_token)
             ->first();
 
-        if (!$cliente) {
+        if (! $cliente) {
             return response()->json([
-                'estado'  => 'no_valido',
+                'estado' => 'no_valido',
                 'mensaje' => 'Carnet no válido.',
             ]);
         }
@@ -46,9 +46,9 @@ class AsistenciaQrController extends Controller
         // si su usuario no tiene sede asignada, se usa la sede del cliente.
         $idSede = Auth::user()->id_sede ?? $cliente->id_sede;
 
-        if (!$idSede) {
+        if (! $idSede) {
             return response()->json([
-                'estado'  => 'error',
+                'estado' => 'error',
                 'mensaje' => 'Tu usuario no tiene una sede asignada. Pide al administrador que te asigne una.',
             ]);
         }
@@ -56,23 +56,23 @@ class AsistenciaQrController extends Controller
         $resultado = $servicio->registrarEntrada($cliente, (int) $idSede);
 
         $estado = match ($resultado['motivo']) {
-            AsistenciaService::OK                       => 'ok',
-            AsistenciaService::SIN_MEMBRESIA             => 'sin_membresia',
-            AsistenciaService::MEMBRESIA_VENCIDA         => 'vencida',
-            AsistenciaService::MEMBRESIA_PENDIENTE_PAGO  => 'pendiente_pago', // rojo: falta registrar el pago
+            AsistenciaService::OK => 'ok',
+            AsistenciaService::SIN_MEMBRESIA => 'sin_membresia',
+            AsistenciaService::MEMBRESIA_VENCIDA => 'vencida',
+            AsistenciaService::MEMBRESIA_PENDIENTE_PAGO => 'pendiente_pago', // rojo: falta registrar el pago
             AsistenciaService::DUPLICADO,
-            AsistenciaService::YA_MARCO_HOY              => 'duplicado', // ámbar en pantalla
-            default                                      => 'rechazado', // cliente inactivo / sede no autorizada
+            AsistenciaService::YA_MARCO_HOY => 'duplicado', // ámbar en pantalla
+            default => 'rechazado', // cliente inactivo / sede no autorizada
         };
 
         $nombre = trim(
-            ($cliente->persona->nombre_completo ?? '') . ' ' .
-            ($cliente->persona->apellido_paterno ?? '') . ' ' .
+            ($cliente->persona->nombre_completo ?? '').' '.
+            ($cliente->persona->apellido_paterno ?? '').' '.
             ($cliente->persona->apellido_materno ?? '')
-        ) ?: ('Cliente N° ' . $cliente->id_cliente);
+        ) ?: ('Cliente N° '.$cliente->id_cliente);
 
         $iniciales = mb_strtoupper(
-            mb_substr($cliente->persona->nombre_completo ?? '', 0, 1) .
+            mb_substr($cliente->persona->nombre_completo ?? '', 0, 1).
             mb_substr($cliente->persona->apellido_paterno ?? '', 0, 1)
         ) ?: 'C';
 
@@ -84,17 +84,18 @@ class AsistenciaQrController extends Controller
             : null;
 
         return response()->json([
-            'estado'  => $estado,
+            'estado' => $estado,
             'mensaje' => $resultado['motivo'] === AsistenciaService::DUPLICADO
                 ? 'Ya registró asistencia hace un momento.'
                 : $resultado['mensaje'],
             'cliente' => [
-                'nombre'    => $nombre,
+                'nombre' => $nombre,
                 'iniciales' => $iniciales,
-                'foto'      => $cliente->user?->foto ? asset($cliente->user->foto) : null,
+                // Disco privado: solo por la ruta autenticada, nunca asset()
+                'foto' => $cliente->user?->foto ? route('usuario.foto', $cliente->user->id) : null,
             ],
-            'fecha'   => $momento?->format('d/m/Y'),
-            'hora'    => $momento?->format('H:i') ?? now()->format('H:i'),
+            'fecha' => $momento?->format('d/m/Y'),
+            'hora' => $momento?->format('H:i') ?? now()->format('H:i'),
         ]);
     }
 }

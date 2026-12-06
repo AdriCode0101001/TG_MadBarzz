@@ -42,6 +42,17 @@ sección de seguridad de la tesis); no reemplaza el detalle de cada hallazgo.
   aleatorio de 60 caracteres, generado una sola vez (`php artisan
   agente:token`) y almacenado **hasheado con SHA-256** en `agent_tokens`
   (nunca en texto plano en la base de datos).
+- **El token caduca** a los 90 días. El Administrador lo ve, renueva o regenera en
+  *Usuarios → Tokens del agente* (pide confirmar la contraseña); queda en la bitácora.
+- **Limitado a su sede**: lista, enrola, sincroniza y registra asistencia solo sobre
+  clientes de la sede del token (si el cliente tiene sedes en `cliente_sede`, valen
+  esas; si no, solo su sede base). Fuera de eso responde 403.
+- **Ventana de enrolamiento**: para grabar o reemplazar una huella, un Administrador o
+  Recepcionista tiene que abrir desde la ficha una autorización para ese cliente, que
+  dura 15 minutos. Quedan registrados quién la abrió y cada huella escrita.
+- **Descarga de huellas acotada**: la sincronización es incremental; las descargas
+  completas se limitan a 3 por token y día (429 al superarse) y quedan en la bitácora,
+  igual que las incrementales que entregan datos.
 - **Portal del cliente vía API** protegido con Laravel Sanctum
   (`auth:sanctum`), independiente del token del agente.
 - **Límite específico en `/api/login`** (`throttle:login`), además del
@@ -75,6 +86,14 @@ sección de seguridad de la tesis); no reemplaza el detalle de cada hallazgo.
   auditoría), que había quedado desconectado del menú desde antes del agente
   biométrico actual. La asistencia real hoy pasa únicamente por
   `AsistenciaService`, vía el agente C# o por QR (`AsistenciaQrController`).
+
+### Riesgo que permanece
+
+Quien robe un token vigente puede todavía hacer una descarga completa y obtener en claro
+las huellas de esa sede: el límite impide repetirla sin freno, no la primera. Con una sola
+sede en uso, son todas. Ante la menor sospecha, **regenerar el token**. El token se guarda
+en la computadora del gimnasio, que debe tratarse como un equipo sensible (usuario propio,
+disco cifrado, sin uso compartido).
 
 ## Archivos privados
 

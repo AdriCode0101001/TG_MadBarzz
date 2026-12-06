@@ -925,6 +925,7 @@
                                 <li><a href="{{ route('personas.index') }}"><i class="fa-solid fa-address-card me-2"></i>Personas</a></li>
                                 <li><a href="{{ route('bitacora.index') }}"><i class="fa-solid fa-clock-rotate-left me-2"></i>Bitácora de Auditoría</a></li>
                                 <li><a href="{{ route('login_lockouts.index') }}"><i class="fa-solid fa-user-lock me-2"></i>Bloqueos de Login</a></li>
+                                <li><a href="{{ route('agent_tokens.index') }}"><i class="fa-solid fa-key me-2"></i>Tokens del agente</a></li>
                             </ul>
                         </li>
                     @endif

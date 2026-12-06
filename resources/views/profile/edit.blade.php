@@ -61,6 +61,15 @@
                             @error('email')<div class="invalid-feedback">{{ $message }}</div>@enderror
                         </div>
 
+                        <div class="mb-3">
+                            <label for="correo_current_password" class="form-label">Contraseña actual</label>
+                            <input type="password" name="current_password" id="correo_current_password"
+                                   class="form-control @error('current_password') is-invalid @enderror"
+                                   autocomplete="current-password">
+                            @error('current_password')<div class="invalid-feedback">{{ $message }}</div>@enderror
+                            <small class="text-muted">Solo hace falta si cambiás el correo electrónico.</small>
+                        </div>
+
                         <button type="submit" class="btn btn-primary">
                             <i class="fa-solid fa-floppy-disk me-1"></i> Guardar cambios
                         </button>

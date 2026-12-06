@@ -20,8 +20,9 @@ class GenerateAgentToken extends Command
         $idSede = (int) $this->argument('sede_id');
 
         $sede = Sede::find($idSede);
-        if (!$sede) {
+        if (! $sede) {
             $this->error("No existe ninguna sede con id_sede = {$idSede}.");
+
             return Command::FAILURE;
         }
 
@@ -29,24 +30,25 @@ class GenerateAgentToken extends Command
 
         // Generar token plano (40 bytes = 80 chars hex, suficientemente seguro)
         $plain = Str::random(60);
-        $hash  = hash('sha256', $plain);
+        $hash = hash('sha256', $plain);
 
         $record = AgentToken::create([
             'id_sede' => $idSede,
-            'nombre'  => $nombre,
-            'token'   => $hash,
-            'activo'  => true,
+            'nombre' => $nombre,
+            'token' => $hash,
+            'activo' => true,
         ]);
 
         $this->newLine();
-        $this->line('  <fg=green;options=bold>Token generado para sede:</> ' . $sede->nombre . " (id={$idSede})");
+        $this->line('  <fg=green;options=bold>Token generado para sede:</> '.$sede->nombre." (id={$idSede})");
         $this->newLine();
         $this->line('  <fg=yellow;options=bold>TOKEN PLANO (cópialo ahora, no se mostrará de nuevo):</>');
-        $this->line('  ' . $plain);
+        $this->line('  '.$plain);
         $this->newLine();
         $this->line("  Nombre del agente : {$nombre}");
         $this->line("  Registro creado   : id={$record->id}");
         $this->line('  Almacenado como   : SHA-256 en agent_tokens.token');
+        $this->line('  Vence el          : '.$record->expira_en->format('d/m/Y H:i').' (renovable en el panel)');
         $this->newLine();
         $this->line('  Usa el token como cabecera HTTP:');
         $this->line("  <fg=cyan>Authorization: Bearer {$plain}</>");

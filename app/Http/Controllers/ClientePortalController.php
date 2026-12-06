@@ -17,6 +17,7 @@ use Illuminate\Http\Response;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 use Illuminate\View\View;
 
 class ClientePortalController extends Controller
@@ -28,12 +29,12 @@ class ClientePortalController extends Controller
     {
         $cliente = Cliente::with('sede')->where('id_usuario', Auth::id())->first();
 
-        if (!$cliente) {
+        if (! $cliente) {
             return redirect()->route('dashboard')->with('error', 'No tienes un perfil de cliente asociado.');
         }
 
         $vigente = $cliente->membresias()
-            ->wherePivot('fecha_fin', '>=', now())
+            ->wherePivot('fecha_fin', '>=', now()->toDateString())
             ->wherePivot('estado', 'activa')
             ->orderByPivot('fecha_fin', 'desc')
             ->first();
@@ -63,7 +64,7 @@ class ClientePortalController extends Controller
     {
         $cliente = Cliente::where('id_usuario', Auth::id())->first();
 
-        if (!$cliente) {
+        if (! $cliente) {
             return redirect()->route('dashboard')->with('error', 'No tienes un perfil de cliente asociado.');
         }
 
@@ -84,17 +85,17 @@ class ClientePortalController extends Controller
         }
 
         $datos = [
-            'cliente'            => $cliente,
-            'membresiaVigente'   => $membresiaVigente,
-            'fecha'              => $fecha,
-            'hoy'                => $hoy,
-            'esDomingo'          => $fecha->dayOfWeekIso === 7,
-            'calendario'         => null,
-            'rutinasDelDia'      => collect(),
+            'cliente' => $cliente,
+            'membresiaVigente' => $membresiaVigente,
+            'fecha' => $fecha,
+            'hoy' => $hoy,
+            'esDomingo' => $fecha->dayOfWeekIso === 7,
+            'calendario' => null,
+            'rutinasDelDia' => collect(),
             'rutinaSeleccionada' => null,
         ];
 
-        if (!$membresiaVigente) {
+        if (! $membresiaVigente) {
             return view('portal.mi-rutina', $datos);
         }
 
@@ -138,31 +139,31 @@ class ClientePortalController extends Controller
             ->where('id_usuario', Auth::id())
             ->first();
 
-        if (!$cliente) {
+        if (! $cliente) {
             return back()->with('error', 'Perfil de cliente no encontrado.');
         }
 
         $membresia = $cliente->membresias()
-            ->wherePivot('fecha_fin', '>=', now())
+            ->wherePivot('fecha_fin', '>=', now()->toDateString())
             ->wherePivot('estado', 'activa')
             ->orderByPivot('fecha_fin', 'desc')
             ->first();
 
         $nombreCompleto = trim(
-            ($cliente->persona->nombre_completo ?? '') . ' ' .
-            ($cliente->persona->apellido_paterno ?? '') . ' ' .
+            ($cliente->persona->nombre_completo ?? '').' '.
+            ($cliente->persona->apellido_paterno ?? '').' '.
             ($cliente->persona->apellido_materno ?? '')
         );
 
         $pdf = Pdf::loadView('dashboard.carnet_pdf', [
-            'cliente'        => $cliente,
+            'cliente' => $cliente,
             'nombreCompleto' => $nombreCompleto,
-            'membresia'      => $membresia,
-            'qrDataUri'      => $carnet->qrDataUri($cliente),
-            'logoDataUri'    => $carnet->logoDataUri(),
+            'membresia' => $membresia,
+            'qrDataUri' => $carnet->qrDataUri($cliente),
+            'logoDataUri' => $carnet->logoDataUri(),
         ])->setPaper([0, 0, 320, 500]); // formato carnet vertical
 
-        $slug = \Illuminate\Support\Str::slug($nombreCompleto ?: ('cliente-' . $cliente->id_cliente));
+        $slug = Str::slug($nombreCompleto ?: ('cliente-'.$cliente->id_cliente));
 
         return $pdf->download("carnet-madbarzz-{$slug}.pdf");
     }
@@ -175,7 +176,7 @@ class ClientePortalController extends Controller
 
         $cliente = Cliente::where('id_usuario', Auth::id())->first();
 
-        if (!$cliente) {
+        if (! $cliente) {
             return back()->with('error', 'Perfil de cliente no encontrado.');
         }
 
@@ -190,7 +191,7 @@ class ClientePortalController extends Controller
     {
         $cliente = Cliente::where('id_usuario', Auth::id())->first();
 
-        if (!$cliente) {
+        if (! $cliente) {
             return back()->with('error', 'Perfil de cliente no encontrado.');
         }
 
@@ -213,7 +214,7 @@ class ClientePortalController extends Controller
     {
         $cliente = Cliente::where('id_usuario', Auth::id())->first();
 
-        if (!$cliente) {
+        if (! $cliente) {
             return response()->json(['ok' => false], 422);
         }
 
@@ -223,7 +224,7 @@ class ClientePortalController extends Controller
 
         foreach ($idsNoLeidos as $idAviso) {
             AvisoCliente::firstOrCreate([
-                'id_aviso'   => $idAviso,
+                'id_aviso' => $idAviso,
                 'id_cliente' => $cliente->id_cliente,
             ]);
         }
@@ -249,13 +250,13 @@ class ClientePortalController extends Controller
             // El servidor hace POST a esta URL: solo servicios push conocidos
             // (evita que un cliente lo apunte a la red interna).
             'endpoint' => ['required', 'string', 'max:500', 'regex:#^https://([a-z0-9-]+\.)*(fcm\.googleapis\.com|android\.googleapis\.com|push\.services\.mozilla\.com|push\.apple\.com|notify\.windows\.com)(:443)?/#i'],
-            'p256dh'   => 'required|string',
-            'auth'     => 'required|string',
+            'p256dh' => 'required|string',
+            'auth' => 'required|string',
         ]);
 
         $cliente = Cliente::where('id_usuario', Auth::id())->first();
 
-        if (!$cliente) {
+        if (! $cliente) {
             return response()->json(['ok' => false], 422);
         }
 
@@ -263,8 +264,8 @@ class ClientePortalController extends Controller
             ['endpoint' => $data['endpoint']],
             [
                 'id_cliente' => $cliente->id_cliente,
-                'p256dh'     => $data['p256dh'],
-                'auth'       => $data['auth'],
+                'p256dh' => $data['p256dh'],
+                'auth' => $data['auth'],
             ]
         );
 
@@ -283,7 +284,7 @@ class ClientePortalController extends Controller
 
         $cliente = Cliente::where('id_usuario', Auth::id())->first();
 
-        if (!$cliente) {
+        if (! $cliente) {
             return response()->json(['ok' => false], 422);
         }
 

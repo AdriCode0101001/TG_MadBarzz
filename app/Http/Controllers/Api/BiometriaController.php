@@ -3,42 +3,70 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
+use App\Models\AgentToken;
 use App\Models\Cliente;
 use App\Models\Huella;
 use App\Services\AsistenciaService;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 
 class BiometriaController extends Controller
 {
     /**
-     * GET /api/agente/clientes
-     * Lista clientes activos con id y nombre completo para el agente.
+     * GET /api/agente/estado
+     * A qué sede pertenece el token y cuándo vence. No consume cupo de descargas:
+     * el agente lo llama al iniciar para comprobar su configuración.
      */
-    public function listarClientes(): JsonResponse
+    public function estado(Request $request): JsonResponse
+    {
+        /** @var AgentToken $token */
+        $token = $request->attributes->get('agentToken');
+
+        return response()->json([
+            'agente' => $token->nombre,
+            'id_sede' => (int) $token->id_sede,
+            'sede' => $token->sede->nombre ?? null,
+            'expira_en' => $token->expira_en?->toIso8601String(),
+            'dias_restantes' => (int) floor(now()->diffInDays($token->expira_en, false)),
+        ]);
+    }
+
+    /**
+     * GET /api/agente/clientes
+     * Lista los clientes activos de la sede del agente, con id y nombre completo.
+     */
+    public function listarClientes(Request $request): JsonResponse
     {
         $clientes = Cliente::where('estado', 'activo')
+            ->deSedeDelAgente($this->sedeDelAgente($request))
             ->with([
                 'persona:id_persona,nombre_completo,apellido_paterno,apellido_materno',
                 'huellas:id,id_cliente,dedo',
             ])
             ->get(['id_cliente', 'id_persona'])
             ->map(fn ($c) => [
-                'id_cliente'      => $c->id_cliente,
+                'id_cliente' => $c->id_cliente,
                 'nombre_completo' => trim(
-                    $c->persona->nombre_completo . ' ' .
-                    $c->persona->apellido_paterno . ' ' .
+                    $c->persona->nombre_completo.' '.
+                    $c->persona->apellido_paterno.' '.
                     $c->persona->apellido_materno
                 ),
+                // Hasta cuándo se le puede grabar una huella (ISO 8601) o null.
+                'enrolamiento_abierto_hasta' => $c->ventanaEnrolamiento()?->expira_en->toIso8601String(),
                 // Dedos ya enrolados (códigos). El agente lo usa para separar
                 // clientes PENDIENTES vs YA ENROLADOS y saber qué dedos faltan.
-                'dedos_enrolados'  => $c->huellas->pluck('dedo')->values(),
+                'dedos_enrolados' => $c->huellas->pluck('dedo')->values(),
                 // Membresía vigente según el criterio central (vence hoy = vigente).
                 // NO filtra aquí: el agente decide las secciones. Los clientes sin
                 // membresía activa igual deben poder aparecer en "Ya enrolados".
                 'membresia_activa' => $c->tieneMembresiaVigente(),
+                // al_dia | vencida | sin_membresia: el agente lo guarda en su caché (saludo del kiosco).
+                'estado_membresia' => $c->estadoMembresiaParaAgente(),
             ]);
 
         return response()->json(['data' => $clientes]);
@@ -51,9 +79,9 @@ class BiometriaController extends Controller
     public function enrolar(Request $request): JsonResponse
     {
         $data = $request->validate([
-            'id_cliente'      => ['required', 'integer', 'exists:clientes,id_cliente'],
-            'dedo'            => ['required', 'string', 'max:50'],
-            'template'        => ['required', 'string'],   // base64
+            'id_cliente' => ['required', 'integer', 'exists:clientes,id_cliente'],
+            'dedo' => ['required', 'string', 'max:50'],
+            'template' => ['required', 'string'],   // base64
             'version_formato' => ['nullable', 'string', 'max:50'],
         ]);
 
@@ -66,25 +94,26 @@ class BiometriaController extends Controller
         // que quien opera el agente sepa exactamente qué falta cargar.
         $cliente = Cliente::with('persona')->findOrFail($data['id_cliente']);
 
-        // Mismo criterio de sede que sincronizar(): sin restricciones, o
-        // autorizado en la sede de ESTE agente.
-        $sedes = DB::table('cliente_sede')->where('id_cliente', $cliente->id_cliente)->pluck('id_sede');
-        $idSedeAgente = (int) $request->attributes->get('agentToken')->id_sede;
-
-        if ($sedes->isNotEmpty() && ! $sedes->contains(fn ($id) => (int) $id === $idSedeAgente)) {
-            return response()->json(['message' => 'El cliente no tiene acceso a la sede de este agente.'], 403);
+        // Un agente solo opera sobre clientes de su sede.
+        if (! $cliente->accesibleParaAgente($this->sedeDelAgente($request))) {
+            return $this->prohibido('sede_no_autorizada', 'El cliente no tiene acceso a la sede de este agente.');
         }
 
-        if (!$cliente->consentimiento_huella_en) {
-            return response()->json([
-                'message' => 'El cliente no tiene consentimiento de huella registrado. Cargalo desde su ficha en el panel antes de enrolar.',
-            ], 403);
+        if (! $cliente->consentimiento_huella_en) {
+            return $this->prohibido('sin_consentimiento', 'El cliente no tiene consentimiento de huella registrado. Cargalo desde su ficha en el panel antes de enrolar.');
         }
 
-        if ($cliente->esMenorDeEdad() && !$cliente->consentimiento_tutor_en) {
-            return response()->json([
-                'message' => 'El cliente es menor de edad y no tiene consentimiento del tutor registrado. Cargá los datos del tutor y su autorización desde la ficha del cliente en el panel antes de enrolar.',
-            ], 403);
+        if ($cliente->esMenorDeEdad() && ! $cliente->consentimiento_tutor_en) {
+            return $this->prohibido('sin_consentimiento_tutor', 'El cliente es menor de edad y no tiene consentimiento del tutor registrado. Cargá los datos del tutor y su autorización desde la ficha del cliente en el panel antes de enrolar.');
+        }
+
+        // ── Ventana de enrolamiento ───────────────────────────────────────────
+        // Tener el token no basta: el personal tiene que haber autorizado desde
+        // la web, hace pocos minutos, grabar la huella de ESTE cliente.
+        $ventana = $cliente->ventanaEnrolamiento();
+
+        if (! $ventana) {
+            return $this->prohibido('sin_ventana_enrolamiento', 'No hay un enrolamiento abierto para este cliente. Ábrelo desde su ficha en el panel e inténtalo de nuevo.');
         }
 
         // ── Anti-duplicado (defensa en profundidad) ───────────────────────────
@@ -108,6 +137,7 @@ class BiometriaController extends Controller
         if ($perteneceAOtro) {
             return response()->json([
                 'message' => 'Esta huella ya está registrada para otro cliente.',
+                'codigo' => 'huella_duplicada',
             ], 409);
         }
 
@@ -116,73 +146,172 @@ class BiometriaController extends Controller
             ['template' => $data['template'], 'version_formato' => $data['version_formato'] ?? null]
         );
 
+        // Queda quién escribió la huella (agente) y quién lo autorizó. Nunca la plantilla.
+        $agente = $request->attributes->get('agentToken');
+        $evento = $huella->wasRecentlyCreated ? 'huella_grabada' : 'huella_reemplazada';
+
+        activity()
+            ->causedBy($agente)
+            ->performedOn($cliente)
+            ->event($evento)
+            ->withProperties(['attributes' => [
+                'dedo' => $huella->dedo,
+                'id_ventana' => $ventana->id,
+                'autorizado_por' => $ventana->autor?->nombreCompletoConApellido(),
+            ]])
+            ->log($evento);
+
         return response()->json([
             'message' => 'Huella enrolada correctamente.',
-            'id'      => $huella->id,
+            'id' => $huella->id,
         ], 201);
     }
 
     /**
-     * GET /api/agente/sincronizar
-     * Devuelve las plantillas que la sede del agente debe reconocer.
+     * GET /api/agente/sincronizar?desde=<marca>
+     * Plantillas de los clientes activos de la sede del agente.
      *
-     * Política de acceso:
-     *   - Si el cliente NO tiene filas en cliente_sede → acceso libre a cualquier sede.
-     *   - Si tiene filas → solo accede a las sedes listadas.
+     *   - Con `desde` (la `marca` de la respuesta anterior): solo las huellas
+     *     creadas o modificadas desde entonces. Lo normal es `data` vacío.
+     *   - Sin `desde`: descarga completa, limitada por día y por token.
      *
-     * Se devuelven solo los clientes activos que tengan al menos una huella.
+     * `ids_vigentes` trae los IDs (sin plantillas) de todas las huellas que el
+     * agente puede conservar: lo que no esté ahí debe borrarlo, porque un borrado
+     * o una baja no aparecen como «modificación».
+     *
+     * Una `desde` anterior a la última que ese token ya confirmó cuenta como
+     * descarga completa; si no, `desde=1970-01-01` saltaría el límite.
      */
     public function sincronizar(Request $request): JsonResponse
     {
-        /** @var \App\Models\AgentToken $agentToken */
-        $agentToken = $request->attributes->get('agentToken');
-        $idSede     = $agentToken->id_sede;
+        $request->validate(['desde' => ['nullable', 'date']]);
 
-        $clientes = Cliente::query()
-            ->where('estado', 'activo')
-            ->where(function ($q) use ($idSede) {
-                // acceso libre (sin restricciones) O restringido a esta sede
-                $q->whereNotExists(function ($sub) {
-                    $sub->select(DB::raw(1))
-                        ->from('cliente_sede')
-                        ->whereColumn('cliente_sede.id_cliente', 'clientes.id_cliente');
-                })->orWhereExists(function ($sub) use ($idSede) {
-                    $sub->select(DB::raw(1))
-                        ->from('cliente_sede')
-                        ->whereColumn('cliente_sede.id_cliente', 'clientes.id_cliente')
-                        ->where('cliente_sede.id_sede', $idSede);
-                });
-            })
-            ->with([
-                'persona:id_persona,nombre_completo,apellido_paterno,apellido_materno',
-                'huellas:id,id_cliente,dedo,template,version_formato',
-                'membresiaActual',
-            ])
-            ->get();
+        $desde = $request->filled('desde')
+            ? Carbon::parse($request->query('desde'))->setTimezone(config('app.timezone'))->startOfSecond()
+            : null;
 
-        $payload = $clientes->filter(fn($c) => $c->huellas->isNotEmpty())
-            ->map(function ($c) {
-                $membresia = $c->membresiaActual;
-                return [
-                    'id_cliente'       => $c->id_cliente,
-                    'nombre_completo'  => trim(
-                        $c->persona->nombre_completo . ' ' .
-                        $c->persona->apellido_paterno . ' ' .
-                        $c->persona->apellido_materno
-                    ),
-                    'estado_membresia' => $membresia
-                        ? ($membresia->fecha_fin >= now()->toDateString() ? 'al_dia' : 'vencida')
-                        : 'sin_membresia',
-                    'huellas'          => $c->huellas->map(fn($h) => [
-                        'id'              => $h->id,
-                        'dedo'            => $h->dedo,
-                        'template'        => $h->template,
-                        'version_formato' => $h->version_formato,
-                    ]),
-                ];
-            })->values();
+        if ($desde?->isFuture()) {
+            return response()->json([
+                'message' => 'La marca de sincronización está en el futuro. Usa la `marca` que devolvió el servidor.',
+                'codigo' => 'marca_invalida',
+            ], 422);
+        }
 
-        return response()->json(['data' => $payload]);
+        // La fila del token se bloquea: dos peticiones simultáneas no pueden
+        // saltarse el cupo diario.
+        return DB::transaction(function () use ($request, $desde) {
+            $token = AgentToken::lockForUpdate()->findOrFail($request->attributes->get('agentToken')->id);
+            $marca = now()->startOfSecond();
+
+            $completa = $desde === null
+                || $token->sync_desde_minimo === null
+                || $desde->lt($token->sync_desde_minimo);
+
+            if ($completa && $token->descargasCompletasDeHoy() >= config('biometria.descargas_completas_por_dia')) {
+                return $this->cupoAgotado($request, $token);
+            }
+
+            $huellas = $this->huellasDeLaSede((int) $token->id_sede);
+            $idsVigentes = (clone $huellas)->orderBy('id')->pluck('id');
+
+            if (! $completa) {
+                // Unos segundos de solape por escrituras que terminan tarde.
+                $huellas->where('updated_at', '>=', $desde->copy()->subSeconds(5));
+            }
+
+            $payload = $this->agruparPorCliente($huellas->orderBy('id')->get());
+
+            $token->update($completa
+                ? [
+                    'sync_desde_minimo' => $marca,
+                    'descargas_completas_fecha' => $marca->toDateString(),
+                    'descargas_completas_hoy' => $token->descargasCompletasDeHoy() + 1,
+                ]
+                : ['sync_desde_minimo' => $desde]);
+
+            // Quedan registradas todas las completas y las incrementales que
+            // entregan algo. Se anota antes de responder: sin registro no hay datos.
+            if ($completa || $payload->isNotEmpty()) {
+                $this->registrarDescarga($request, $token, $payload, $completa);
+            }
+
+            return response()->json([
+                'tipo' => $completa ? 'completa' : 'incremental',
+                // UTC con Z: se puede pegar en la URL sin escapar.
+                'marca' => $marca->copy()->utc()->format('Y-m-d\TH:i:s\Z'),
+                'data' => $payload,
+                'ids_vigentes' => $idsVigentes,
+            ]);
+        });
+    }
+
+    /** Huellas de clientes activos sobre los que puede operar un agente de la sede. */
+    private function huellasDeLaSede(int $idSede): Builder
+    {
+        return Huella::query()->whereIn(
+            'id_cliente',
+            Cliente::query()->where('estado', 'activo')->deSedeDelAgente($idSede)->select('clientes.id_cliente')
+        );
+    }
+
+    private function agruparPorCliente(Collection $huellas): \Illuminate\Support\Collection
+    {
+        $clientes = Cliente::whereIn('id_cliente', $huellas->pluck('id_cliente')->unique())
+            ->with(['persona:id_persona,nombre_completo,apellido_paterno,apellido_materno'])
+            ->get()
+            ->keyBy('id_cliente');
+
+        return $huellas->groupBy('id_cliente')->map(function ($suyas, $idCliente) use ($clientes) {
+            $c = $clientes[$idCliente];
+
+            return [
+                'id_cliente' => $c->id_cliente,
+                'nombre_completo' => trim(
+                    $c->persona->nombre_completo.' '.
+                    $c->persona->apellido_paterno.' '.
+                    $c->persona->apellido_materno
+                ),
+                'estado_membresia' => $c->estadoMembresiaParaAgente(),
+                'huellas' => $suyas->map(fn ($h) => [
+                    'id' => $h->id,
+                    'dedo' => $h->dedo,
+                    'template' => $h->template,
+                    'version_formato' => $h->version_formato,
+                ])->values(),
+            ];
+        })->values();
+    }
+
+    private function registrarDescarga(Request $request, AgentToken $token, \Illuminate\Support\Collection $payload, bool $completa): void
+    {
+        activity()
+            ->causedBy($token)
+            ->performedOn($token)
+            ->event('sincronizacion_huellas')
+            ->withProperties(['attributes' => [
+                'tipo_descarga' => $completa ? 'completa' : 'incremental',
+                'cantidad_huellas' => $payload->sum(fn ($c) => count($c['huellas'])),
+                'cantidad_clientes' => $payload->count(),
+                'id_sede' => (int) $token->id_sede,
+                'ip' => $request->ip(),
+            ]])
+            ->log('sincronizacion_huellas');
+    }
+
+    private function cupoAgotado(Request $request, AgentToken $token): JsonResponse
+    {
+        Log::warning('Agente biométrico: cupo diario de descargas completas agotado.', [
+            'agent_token' => $token->id,
+            'ip' => $request->ip(),
+        ]);
+
+        $maximo = config('biometria.descargas_completas_por_dia');
+        $segundos = (int) ceil(now()->diffInSeconds(now()->addDay()->startOfDay()));
+
+        return response()->json([
+            'message' => "Este agente ya hizo las {$maximo} descargas completas de huellas permitidas hoy. Sincroniza de forma incremental o espera a mañana.",
+            'codigo' => 'limite_descargas_completas',
+        ], 429, ['Retry-After' => $segundos]);
     }
 
     /**
@@ -192,28 +321,28 @@ class BiometriaController extends Controller
      */
     public function registrarAsistencia(Request $request, AsistenciaService $servicio): JsonResponse
     {
-        /** @var \App\Models\AgentToken $agentToken */
+        /** @var AgentToken $agentToken */
         $agentToken = $request->attributes->get('agentToken');
 
         $data = $request->validate([
             'id_cliente' => ['required', 'integer', 'exists:clientes,id_cliente'],
-            'id_sede'    => ['required', 'integer'],
+            'id_sede' => ['required', 'integer'],
             'fecha_hora' => ['required', 'date'],
         ]);
 
         // El id_sede del body debe coincidir con el sede del token (seguridad)
         if ((int) $data['id_sede'] !== (int) $agentToken->id_sede) {
-            return response()->json([
-                'message' => 'El id_sede no coincide con la sede autorizada por el token.',
-            ], 403);
+            return $this->prohibido('sede_no_autorizada', 'El id_sede no coincide con la sede autorizada por el token.');
+        }
+
+        $cliente = Cliente::where('id_cliente', $data['id_cliente'])->first();
+
+        if ($cliente && ! $cliente->accesibleParaAgente((int) $agentToken->id_sede)) {
+            return $this->prohibido('sede_no_autorizada', 'El cliente no tiene acceso a esta sede.');
         }
 
         // Validar que el cliente exista y esté activo
-        $cliente = Cliente::where('id_cliente', $data['id_cliente'])
-                          ->where('estado', 'activo')
-                          ->first();
-
-        if (!$cliente) {
+        if (! $cliente || $cliente->estado !== 'activo') {
             return response()->json(['message' => 'Cliente no encontrado o inactivo.'], 404);
         }
 
@@ -225,7 +354,7 @@ class BiometriaController extends Controller
 
         return match ($resultado['motivo']) {
             AsistenciaService::OK => response()->json([
-                'message'       => $resultado['mensaje'],
+                'message' => $resultado['mensaje'],
                 'id_asistencia' => $resultado['asistencia']->id_asistencia,
             ], 201),
 
@@ -234,23 +363,34 @@ class BiometriaController extends Controller
             ], 403),
 
             AsistenciaService::DUPLICADO => response()->json([
-                'message'   => $resultado['mensaje'],
+                'message' => $resultado['mensaje'],
                 'duplicado' => true,
             ], 409),
 
             AsistenciaService::YA_MARCO_HOY => response()->json([
-                'message'   => $resultado['mensaje'],
-                'motivo'    => AsistenciaService::YA_MARCO_HOY,
+                'message' => $resultado['mensaje'],
+                'motivo' => AsistenciaService::YA_MARCO_HOY,
                 'duplicado' => true,
             ], 409),
 
             // sin_membresia / membresia_vencida
             default => response()->json([
                 'permitido' => false,
-                'motivo'    => $resultado['motivo'],
-                'mensaje'   => $resultado['mensaje'],
-                'message'   => $resultado['mensaje'],
+                'motivo' => $resultado['motivo'],
+                'mensaje' => $resultado['mensaje'],
+                'message' => $resultado['mensaje'],
             ], 403),
         };
+    }
+
+    private function sedeDelAgente(Request $request): int
+    {
+        return (int) $request->attributes->get('agentToken')->id_sede;
+    }
+
+    /** 403 con un `codigo` estable para que el agente no dependa del texto. */
+    private function prohibido(string $codigo, string $mensaje): JsonResponse
+    {
+        return response()->json(['message' => $mensaje, 'codigo' => $codigo], 403);
     }
 }

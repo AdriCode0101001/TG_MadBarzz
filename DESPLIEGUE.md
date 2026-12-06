@@ -190,7 +190,17 @@ acceso a los datos que protegen.
   ```
   El comando muestra el token en texto plano **una sola vez** — copiarlo en
   ese momento (se guarda hasheado en `agent_tokens.token`, no se puede volver
-  a mostrar).
+  a mostrar). Vence a los 90 días. Usar **un token por computadora**.
+- [ ] Anotar en el calendario la renovación (*Usuarios → Tokens del agente → Renovar*):
+  vencido, el agente recibe 401 y deja de funcionar. La pantalla avisa 15 días antes.
+- [ ] Confirmar que el agente C# implementa
+  [docs/CAMBIOS_AGENTE_CSHARP.md](docs/CAMBIOS_AGENTE_CSHARP.md), en especial la
+  sincronización incremental (sin ella agota el cupo diario y recibe 429).
+- [ ] Al actualizar un servidor existente, `php artisan migrate --force` da 90 días a los
+  tokens que ya había, contados desde ese momento.
+- [ ] Opcional en `.env` (valores por defecto): `BIOMETRIA_TOKEN_VIGENCIA_DIAS=90`,
+  `BIOMETRIA_VENTANA_ENROLAMIENTO=15` (minutos), `BIOMETRIA_DESCARGAS_COMPLETAS_DIA=3`.
+- [ ] Para enrolar: con el cliente presente, abrir su ficha → **Abrir enrolamiento**.
 - [ ] En la aplicación de escritorio (C#) del gimnasio, configurar:
   - URL del servidor (`https://tudominio.com/api/agente`)
   - El token generado, como header `Authorization: Bearer <token>`

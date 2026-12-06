@@ -2,16 +2,15 @@
 
 namespace App\Http\Controllers;
 
-use Illuminate\Http\Request;
+use App\Models\Asistencia;
 use App\Models\Cliente;
 use App\Models\Entrenador;
-use App\Models\Asistencia;
 use App\Models\Pago;
 use App\Models\QrPago;
 use App\Models\Rutina;
 use App\Services\CarnetService;
-use Illuminate\Support\Facades\Auth;
 use Carbon\Carbon;
+use Illuminate\Support\Facades\Auth;
 
 class DashboardController extends Controller
 {
@@ -36,14 +35,14 @@ class DashboardController extends Controller
             ->where('id_usuario', Auth::id())
             ->first();
 
-        if (!$cliente) {
+        if (! $cliente) {
             return redirect()->back()->with('error', 'No tienes un perfil de cliente asociado.');
         }
 
         // Membresía activa más reciente: vigente por fecha Y con su pago
         // registrado (estado = activa). Sin pago no cuenta como activa.
         $membresia = $cliente->membresias()
-            ->wherePivot('fecha_fin', '>=', now())
+            ->wherePivot('fecha_fin', '>=', now()->toDateString())
             ->wherePivot('estado', 'activa')
             ->orderByPivot('fecha_fin', 'desc')
             ->first();
@@ -73,10 +72,9 @@ class DashboardController extends Controller
             ->where('id_usuario', $user->id)
             ->orderByDesc('fecha')
             ->get();
-        $clientes   = Cliente::with('persona')->get();
+        $clientes = Cliente::with('persona')->get();
         $asistenciasHoy = Asistencia::whereDate('fecha_hora_entrada', Carbon::today())->count();
 
         return view('dashboard.entrenador', compact('entrenador', 'rutinas', 'clientes', 'asistenciasHoy'));
     }
-
 }

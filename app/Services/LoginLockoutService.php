@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Models\LoginLockout;
+use App\Models\User;
 use App\Support\Redactor;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Mail;
@@ -10,9 +11,12 @@ use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Str;
 
 /**
- * Bloqueo progresivo de login por intentos fallidos, por login (email o
- * username) + IP — nunca global, para que el fallo de un usuario no
- * bloquee a los demás.
+ * Dos contadores independientes de fallos de login (bloquea el que salte
+ * primero):
+ *  1) Progresivo por login (email o username) + IP: estricto.
+ *  2) Por login solamente, desde cualquier IP: más permisivo pero finito,
+ *     contra ataques repartidos entre muchas IPs.
+ * Ninguno es global: el fallo de un usuario no bloquea a los demás.
  *
  * El bloqueo REAL lo sigue haciendo Illuminate\Support\Facades\RateLimiter
  * (el mismo que ya usaba LoginRequest): acá se usa como una llave
@@ -42,6 +46,12 @@ class LoginLockoutService
     /** Tope máximo de bloqueo, sin importar cuánto siga escalando (segundos). */
     public const SEGUNDOS_BLOQUEO_MAXIMO = 900; // 15 min
 
+    /** Fallos a UNA cuenta, sumando todas las IPs, que la bloquean. */
+    public const INTENTOS_POR_CUENTA = 20;
+
+    /** Ventana en la que se cuentan; el bloqueo dura hasta que termina. */
+    public const SEGUNDOS_VENTANA_CUENTA = 900; // 15 min
+
     /**
      * Llave de RateLimiter para un login+IP dados. Misma fórmula que ya
      * usaba LoginRequest::throttleKey() — se mantiene acá para que
@@ -49,17 +59,53 @@ class LoginLockoutService
      */
     public function throttleKey(string $login, string $ip): string
     {
-        return Str::transliterate(Str::lower($login).'|'.$ip);
+        // Misma normalización que la tabla: así el desbloqueo manual (que parte
+        // del login ya guardado) calcula la misma llave.
+        return $this->normalizarLogin($login).'|'.$ip;
     }
 
     public function estaBloqueado(string $login, string $ip): bool
     {
-        return RateLimiter::tooManyAttempts($this->throttleKey($login, $ip), 1);
+        return $this->bloqueadoPorIp($login, $ip) || $this->bloqueadaLaCuenta($login);
     }
 
     public function segundosRestantes(string $login, string $ip): int
     {
-        return max(0, RateLimiter::availableIn($this->throttleKey($login, $ip)));
+        // Solo cuentan los bloqueos vigentes; si están los dos, el más largo.
+        return max(
+            0,
+            $this->bloqueadoPorIp($login, $ip) ? RateLimiter::availableIn($this->throttleKey($login, $ip)) : 0,
+            $this->bloqueadaLaCuenta($login) ? RateLimiter::availableIn($this->cuentaKey($login)) : 0,
+        );
+    }
+
+    private function bloqueadoPorIp(string $login, string $ip): bool
+    {
+        return RateLimiter::tooManyAttempts($this->throttleKey($login, $ip), 1);
+    }
+
+    private function bloqueadaLaCuenta(string $login): bool
+    {
+        return RateLimiter::tooManyAttempts($this->cuentaKey($login), self::INTENTOS_POR_CUENTA);
+    }
+
+    /**
+     * Si el login es de un usuario existente, la llave es su ID: correo y
+     * nombre de usuario comparten el mismo tope. Si no existe, el texto.
+     * Prefijos distintos para que un texto no pueda chocar con un ID.
+     */
+    private function cuentaKey(string $login): string
+    {
+        $normalizado = $this->normalizarLogin($login);
+        // Mismo criterio que LoginRequest para decidir qué columna es.
+        $campo = filter_var($normalizado, FILTER_VALIDATE_EMAIL) ? 'email' : 'name';
+
+        $id = User::where($campo, trim($login))->value('id')
+            ?? User::where($campo, $normalizado)->value('id');
+
+        return $id !== null
+            ? "login-cuenta|id:{$id}"
+            : "login-cuenta|texto:{$normalizado}";
     }
 
     /**
@@ -88,6 +134,19 @@ class LoginLockoutService
             $this->avisarBloqueo($login, $ip, $registro->attempts);
         }
 
+        $enLaCuenta = RateLimiter::hit($this->cuentaKey($login), self::SEGUNDOS_VENTANA_CUENTA);
+
+        if ($enLaCuenta >= self::INTENTOS_POR_CUENTA) {
+            // Para que el bloqueo se vea (y se pueda liberar) en el panel.
+            $finCuenta = now()->addSeconds(RateLimiter::availableIn($this->cuentaKey($login)));
+
+            if (! $registro->locked_until || $finCuenta->greaterThan($registro->locked_until)) {
+                $registro->locked_until = $finCuenta;
+            }
+
+            $this->avisarBloqueo($login, $ip, $enLaCuenta);
+        }
+
         $registro->save();
     }
 
@@ -100,7 +159,10 @@ class LoginLockoutService
         );
     }
 
-    /** Login exitoso: se resetea todo (RateLimiter y el contador/escalón). */
+    /**
+     * Login exitoso: se resetea el contador de ESE login+IP. El de la cuenta
+     * no: si no, cada ingreso del dueño le renovaría intentos a un atacante.
+     */
     public function registrarExito(string $login, string $ip): void
     {
         RateLimiter::clear($this->throttleKey($login, $ip));
@@ -117,8 +179,30 @@ class LoginLockoutService
     public function desbloquear(LoginLockout $registro): void
     {
         RateLimiter::clear($this->throttleKey($registro->login, $registro->ip));
+        RateLimiter::clear($this->cuentaKey($registro->login));
 
         $registro->delete();
+    }
+
+    /**
+     * Libera TODOS los bloqueos de una cuenta: el contador por cuenta y los
+     * de cada IP, tanto si se intentó con el correo como con el usuario.
+     * Solo se llama tras un restablecimiento de contraseña exitoso (quien
+     * llega ahí controla el correo de la cuenta).
+     */
+    public function limpiarCuenta(User $user): void
+    {
+        $logins = array_map(
+            fn (string $login) => $this->normalizarLogin($login),
+            [$user->email, $user->name]
+        );
+
+        foreach (LoginLockout::whereIn('login', $logins)->get() as $registro) {
+            RateLimiter::clear($this->throttleKey($registro->login, $registro->ip));
+            $registro->delete();
+        }
+
+        RateLimiter::clear($this->cuentaKey($user->email));
     }
 
     private function avisarBloqueo(string $login, string $ip, int $intentos): void
@@ -140,8 +224,12 @@ class LoginLockoutService
         }
     }
 
+    /**
+     * La colación de MySQL ignora acentos ('ádmin' entra como 'admin'), así
+     * que el contador debe tratar ambas como la misma cuenta.
+     */
     private function normalizarLogin(string $login): string
     {
-        return mb_strtolower(trim($login));
+        return mb_strtolower(trim(Str::ascii($login)));
     }
 }

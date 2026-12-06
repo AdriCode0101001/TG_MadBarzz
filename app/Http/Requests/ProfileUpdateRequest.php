@@ -3,6 +3,7 @@
 namespace App\Http\Requests;
 
 use App\Models\User;
+use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 
@@ -11,11 +12,15 @@ class ProfileUpdateRequest extends FormRequest
     /**
      * Get the validation rules that apply to the request.
      *
-     * @return array<string, \Illuminate\Contracts\Validation\ValidationRule|array<mixed>|string>
+     * @return array<string, ValidationRule|array<mixed>|string>
      */
     public function rules(): array
     {
-        return [
+        // Cambiar el correo permite tomar la cuenta (se pide un reset al
+        // correo nuevo): exige la contraseña actual. Si no cambia, no se pide.
+        $cambiaCorreo = $this->input('email') !== $this->user()->email;
+
+        return ($cambiaCorreo ? ['current_password' => ['required', 'current_password']] : []) + [
             // El username es editable por su dueño, pero debe ser único
             'name' => [
                 'required',

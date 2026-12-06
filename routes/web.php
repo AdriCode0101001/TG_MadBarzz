@@ -1,37 +1,47 @@
 <?php
 
-use App\Http\Controllers\ProfileController;
-use Illuminate\Support\Facades\Route;
-use Illuminate\Support\Facades\Auth;
-use App\Http\Controllers\DashboardController;
-use App\Http\Controllers\RolController;
-use App\Http\Controllers\UserController;
-use App\Http\Controllers\PersonaController;
-use App\Http\Controllers\ClienteController;
-use App\Http\Controllers\MembresiaController;
-use App\Http\Controllers\MembresiaClienteController;
-use App\Http\Controllers\EntrenadorController;
-use App\Http\Controllers\RecepcionistaController;
 use App\Http\Controllers\AdministradorController;
+use App\Http\Controllers\AgentTokenController;
 use App\Http\Controllers\AsistenciaController;
+use App\Http\Controllers\AsistenciaManualController;
 use App\Http\Controllers\AsistenciaQrController;
-use App\Http\Controllers\NotificacionController;
-use App\Http\Controllers\PagoController;
-use App\Http\Controllers\RutinaController;
-use App\Http\Controllers\ReporteController;
-use App\Http\Controllers\PromocionController;
-use App\Http\Controllers\ClientePortalController;
-use App\Http\Controllers\CalendarioMusculoController;
-use App\Http\Controllers\DescuentoController;
-use App\Http\Controllers\EjercicioController;
-use App\Http\Controllers\GrupoMuscularController;
-use App\Http\Controllers\QrPagoController;
-use App\Http\Controllers\HorarioEntrenadorController;
-use App\Http\Controllers\ImagenHomeController;
 use App\Http\Controllers\AvisoController;
 use App\Http\Controllers\BitacoraController;
-use App\Http\Controllers\LoginLockoutController;
+use App\Http\Controllers\CalendarioMusculoController;
+use App\Http\Controllers\ClienteController;
+use App\Http\Controllers\ClientePortalController;
+use App\Http\Controllers\ContenidoHomeController;
+use App\Http\Controllers\DashboardController;
+use App\Http\Controllers\DescuentoController;
+use App\Http\Controllers\EjercicioController;
+use App\Http\Controllers\EntrenadorController;
+use App\Http\Controllers\GrupoMuscularController;
+use App\Http\Controllers\HorarioEntrenadorController;
 use App\Http\Controllers\HuellaController;
+use App\Http\Controllers\ImagenHomeController;
+use App\Http\Controllers\LegalController;
+use App\Http\Controllers\LoginLockoutController;
+use App\Http\Controllers\MembresiaClienteController;
+use App\Http\Controllers\MembresiaController;
+use App\Http\Controllers\NotificacionController;
+use App\Http\Controllers\PagoController;
+use App\Http\Controllers\PersonaController;
+use App\Http\Controllers\ProfileController;
+use App\Http\Controllers\PromocionController;
+use App\Http\Controllers\QrPagoController;
+use App\Http\Controllers\RecepcionistaController;
+use App\Http\Controllers\ReporteController;
+use App\Http\Controllers\RolController;
+use App\Http\Controllers\RutinaController;
+use App\Http\Controllers\UserController;
+use App\Http\Controllers\VentanaEnrolamientoController;
+use App\Models\Membresia;
+use App\Services\ContenidoHomeService;
+use App\Services\EntrenadorPublicoService;
+use App\Services\HorarioEntrenadorPublicoService;
+use App\Services\ImagenHomeService;
+use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Route;
 
 // -----------------------------------------------------------------------
 // Página de inicio pública: home real en diseño GymOn dark. La home vieja
@@ -39,29 +49,29 @@ use App\Http\Controllers\HuellaController;
 // volver atrás — ningún route apunta a ella.
 // -----------------------------------------------------------------------
 Route::get('/', function () {
-    $contenidoHome = new \App\Services\ContenidoHomeService();
+    $contenidoHome = new ContenidoHomeService;
     $waLink = $contenidoHome->whatsappLink();
-    $membresias = \App\Models\Membresia::orderBy('precio')->get();
+    $membresias = Membresia::orderBy('precio')->get();
 
     // Horario real de entrenadores (Parte 2): arma la grilla pública a
     // partir de lo que el Admin cargó en el panel privado. Sin caché — lee
     // la BD en cada visita. "Sede Principal" (id 1): la home pública
     // todavía no distingue entre sedes.
-    $horarioServicio = new \App\Services\HorarioEntrenadorPublicoService();
-    $diasHorario    = \App\Services\HorarioEntrenadorPublicoService::DIAS;
+    $horarioServicio = new HorarioEntrenadorPublicoService;
+    $diasHorario = HorarioEntrenadorPublicoService::DIAS;
     $franjasHorario = $horarioServicio->franjas();
-    $gridHorario    = $horarioServicio->grid(1);
+    $gridHorario = $horarioServicio->grid(1);
 
     // Imágenes de contenido de la home (hero, servicios, CTA, etc.): las que
     // el Admin subió desde "Imágenes de la Home", o el placeholder de
     // siempre si todavía no cargó nada para esa clave.
-    $imagenesHome = new \App\Services\ImagenHomeService();
+    $imagenesHome = new ImagenHomeService;
 
     // Entrenadores activos con foto real (o null si no tienen), para el
     // marquee de la home. Mismo criterio de sede que el horario (Sede
     // Principal, id 1) — se actualiza solo al agregar/editar/desactivar un
     // entrenador o cambiarle la foto, sin tocar código.
-    $entrenadoresPublicos = (new \App\Services\EntrenadorPublicoService())->activos(1);
+    $entrenadoresPublicos = (new EntrenadorPublicoService)->activos(1);
 
     return view('welcome-gymon', compact('waLink', 'contenidoHome', 'membresias', 'diasHorario', 'franjasHorario', 'gridHorario', 'imagenesHome', 'entrenadoresPublicos'));
 })->name('home');
@@ -72,8 +82,8 @@ Route::get('entrenadores/{entrenador}/foto', [EntrenadorController::class, 'foto
 
 // Páginas legales (Grupo 3, parte 1): públicas, contenido leído en vivo
 // desde docs/BORRADOR_*.md — ver LegalController.
-Route::get('/privacidad', [\App\Http\Controllers\LegalController::class, 'privacidad'])->name('legal.privacidad');
-Route::get('/terminos',   [\App\Http\Controllers\LegalController::class, 'terminos'])->name('legal.terminos');
+Route::get('/privacidad', [LegalController::class, 'privacidad'])->name('legal.privacidad');
+Route::get('/terminos', [LegalController::class, 'terminos'])->name('legal.terminos');
 
 // -----------------------------------------------------------------------
 // Redirects de compatibilidad: estas URLs eran de la home vieja o de la
@@ -100,16 +110,17 @@ Route::middleware('auth')->group(function () {
         if (Auth::user()->hasRole('Cliente')) {
             return redirect()->route('dashboard.cliente');
         }
+
         return redirect()->route('dashboard.index');
     })->name('dashboard');
 
     // El panel del personal lista datos de clientes: nunca con solo 'auth'.
-    Route::get('/dashboard/index',      [DashboardController::class, 'index'])     ->name('dashboard.index')->middleware('role:Administrador,Recepcionista,Entrenador');
+    Route::get('/dashboard/index', [DashboardController::class, 'index'])->name('dashboard.index')->middleware('role:Administrador,Recepcionista,Entrenador');
     // 'verified': SOLO en la del cliente. Es la que ve justo después de
     // loguearse/registrarse, así que es el punto en el que Laravel debe
     // desviarlo a "Verificá tu correo" si todavía no confirmó — el resto del
     // personal (index/entrenador) no lleva esta restricción.
-    Route::get('/dashboard/cliente',    [DashboardController::class, 'cliente'])   ->name('dashboard.cliente')->middleware('verified');
+    Route::get('/dashboard/cliente', [DashboardController::class, 'cliente'])->name('dashboard.cliente')->middleware('verified');
     Route::get('/dashboard/entrenador', [DashboardController::class, 'entrenador'])->name('dashboard.entrenador')->middleware('role:Administrador,Entrenador');
 });
 
@@ -117,8 +128,8 @@ Route::middleware('auth')->group(function () {
 // Perfil de usuario (cualquier rol autenticado)
 // -----------------------------------------------------------------------
 Route::middleware('auth')->group(function () {
-    Route::get('/profile',    [ProfileController::class, 'edit'])   ->name('profile.edit');
-    Route::patch('/profile',  [ProfileController::class, 'update']) ->name('profile.update');
+    Route::get('/profile', [ProfileController::class, 'edit'])->name('profile.edit');
+    Route::patch('/profile', [ProfileController::class, 'update'])->name('profile.update');
     Route::delete('/profile', [ProfileController::class, 'destroy'])->name('profile.destroy')->middleware('throttle:6,1');
 });
 
@@ -155,9 +166,22 @@ Route::middleware(['auth', 'role:Administrador'])->group(function () {
     // excluirlo, la URL quedaba viva pero tiraba 500 (BadMethodCallException)
     // ante cualquiera que la visitara a mano. La pantalla de detalle real es
     // "Editar" (ya cargada) o, para Clientes, clientes.show (ese sí existe).
-    Route::resource('users',           UserController::class)->except(['show']);
-    Route::resource('personas',        PersonaController::class)->except(['show']);
-    Route::resource('administradores', AdministradorController::class)->except(['show']);
+    // CUENTAS DE ACCESO: estas pantallas cambian correo y contraseña de
+    // cualquiera (incluido el propio Admin, "Mi perfil"), así que además
+    // piden volver a escribir la contraseña (password.confirm). Toda pantalla
+    // nueva que toque cuentas tiene que ir DENTRO de este grupo.
+    Route::middleware('password.confirm')->group(function () {
+        Route::resource('users', UserController::class)->except(['show']);
+        Route::resource('administradores', AdministradorController::class)->except(['show']);
+        Route::resource('entrenadores', EntrenadorController::class)->except(['show']);
+        Route::resource('recepcionistas', RecepcionistaController::class)->except(['show']);
+
+        // Tokens del agente biométrico: dan acceso a las huellas de una sede.
+        Route::get('tokens-agente', [AgentTokenController::class, 'index'])->name('agent_tokens.index');
+        Route::post('tokens-agente/{agent_token}/renovar', [AgentTokenController::class, 'renovar'])->name('agent_tokens.renovar');
+        Route::post('tokens-agente/{agent_token}/regenerar', [AgentTokenController::class, 'regenerar'])->name('agent_tokens.regenerar');
+    });
+    Route::resource('personas', PersonaController::class)->except(['show']);
     // 'parameters': Laravel singulariza mal "promociones" (asume inglés y le
     // queda "promocione", visible antes en `route:list`) — el método
     // edit/update/destroy(Promocion $promocion) del controlador espera
@@ -188,7 +212,7 @@ Route::middleware(['auth', 'role:Administrador'])->group(function () {
     // Calendario mensual de grupos musculares (Etapa 2 del módulo de
     // rutinas): SOLO Admin por ahora. Entrenador y Cliente lo consumirán
     // en etapas siguientes (aún no tienen ninguna ruta de lectura aquí).
-    Route::get('calendario-musculos',        [CalendarioMusculoController::class, 'index'])       ->name('calendario_musculos.index');
+    Route::get('calendario-musculos', [CalendarioMusculoController::class, 'index'])->name('calendario_musculos.index');
     Route::put('calendario-musculos/dia/{fecha}', [CalendarioMusculoController::class, 'asignarDia'])
         ->where('fecha', '\d{4}-\d{2}-\d{2}')
         ->name('calendario_musculos.dia');
@@ -207,13 +231,9 @@ Route::middleware(['auth', 'role:Administrador'])->group(function () {
     // una etapa posterior; por ahora, solo el Administrador lo ve.
     Route::get('ejercicios', [EjercicioController::class, 'index'])->name('ejercicios.index');
 
-    // GESTIÓN DE PERSONAL (ver/crear/editar/borrar entrenadores y
-    // recepcionistas; administradores va más arriba): SOLO Administrador.
-    // La protección real es este middleware de ruta, no el menú. Recepcionista
-    // y Entrenador siguen gestionando CLIENTES y PAGOS (otros grupos).
-    // 'show' excluido: sin controller method ni vista (tiraba 500, no lo usa nadie).
-    Route::resource('entrenadores',   EntrenadorController::class)->except(['show']);
-    Route::resource('recepcionistas', RecepcionistaController::class)->except(['show']);
+    // GESTIÓN DE PERSONAL (entrenadores y recepcionistas): SOLO
+    // Administrador, y va más arriba, en el grupo "CUENTAS DE ACCESO".
+    // Recepcionista y Entrenador siguen gestionando CLIENTES y PAGOS.
 
     // Borrado de huellas dactilares (Grupo 2 / Etapa 3 de la auditoría de
     // privacidad): dato biométrico, derecho al olvido — solo Admin, y la
@@ -223,7 +243,7 @@ Route::middleware(['auth', 'role:Administrador'])->group(function () {
     Route::delete('clientes/{cliente}/huellas', [HuellaController::class, 'destroyTodas'])->name('clientes.huellas.destroy_todas');
 
     // QR de pago único del gimnasio: solo el Administrador lo configura/reemplaza
-    Route::get('configuracion/qr-pago',  [QrPagoController::class, 'edit'])  ->name('qr_pago.edit');
+    Route::get('configuracion/qr-pago', [QrPagoController::class, 'edit'])->name('qr_pago.edit');
     Route::post('configuracion/qr-pago', [QrPagoController::class, 'update'])->name('qr_pago.update');
 
     // Imágenes de contenido de la home pública (hero, servicios, CTA, etc.):
@@ -231,14 +251,14 @@ Route::middleware(['auth', 'role:Administrador'])->group(function () {
     // del QR de pago, estas SÍ deben ser accesibles por URL directa desde
     // welcome-gymon.blade.php). Sin subir nada, la home sigue usando los
     // placeholders de siempre (ver ImagenHomeService).
-    Route::get('configuracion/imagenes-home',        [ImagenHomeController::class, 'index']) ->name('configuracion.imagenes_home.index');
+    Route::get('configuracion/imagenes-home', [ImagenHomeController::class, 'index'])->name('configuracion.imagenes_home.index');
     Route::post('configuracion/imagenes-home/{clave}', [ImagenHomeController::class, 'update'])->name('configuracion.imagenes_home.update');
 
     // Textos y enlaces editables de la home (publicación de Instagram, redes,
     // contacto, WhatsApp): solo el Administrador. Sin ruta de borrado a
     // propósito — la publicación de Instagram siempre tiene que existir.
-    Route::get('configuracion/contenido-home',  [\App\Http\Controllers\ContenidoHomeController::class, 'edit'])  ->name('configuracion.contenido_home.edit');
-    Route::post('configuracion/contenido-home', [\App\Http\Controllers\ContenidoHomeController::class, 'update'])->name('configuracion.contenido_home.update');
+    Route::get('configuracion/contenido-home', [ContenidoHomeController::class, 'edit'])->name('configuracion.contenido_home.edit');
+    Route::post('configuracion/contenido-home', [ContenidoHomeController::class, 'update'])->name('configuracion.contenido_home.update');
 
     // Bitácora de Auditoría (Etapa 3): historial de activity_log, solo lectura,
     // exclusivo del Administrador — la protección real es este middleware de
@@ -249,7 +269,12 @@ Route::middleware(['auth', 'role:Administrador'])->group(function () {
     // ver/desbloquear, exclusivo del Administrador. El bloqueo real lo
     // aplica LoginRequest/LoginLockoutService para CUALQUIER rol que falle
     // el login — esto es solo la consola para liberarlo manualmente.
-    Route::resource('login_lockouts', LoginLockoutController::class)->only(['index', 'destroy']);
+    Route::resource('login_lockouts', LoginLockoutController::class)->only(['index']);
+    // Desbloquear pide confirmar la contraseña: si no, una sesión robada
+    // borraba su propio bloqueo y seguía adivinando en /confirm-password.
+    Route::delete('login_lockouts/{login_lockout}', [LoginLockoutController::class, 'destroy'])
+        ->middleware('password.confirm')
+        ->name('login_lockouts.destroy');
 });
 
 // -----------------------------------------------------------------------
@@ -266,7 +291,7 @@ Route::middleware(['auth', 'role:Administrador,Recepcionista'])->group(function 
     // dejarlos registrados los deja vivos como 500 en espera.
     Route::resource('notificaciones', NotificacionController::class)
         ->only(['index', 'create', 'store']);
-    Route::get('/notificaciones/enviar',  [NotificacionController::class, 'showForm'])    ->name('notificaciones.form');
+    Route::get('/notificaciones/enviar', [NotificacionController::class, 'showForm'])->name('notificaciones.form');
     Route::post('/notificaciones/enviar', [NotificacionController::class, 'sendWhatsapp'])->name('notificaciones.sendWhatsapp');
 
     // Avisos: distinto de "Notificaciones" (WhatsApp a un cliente puntual) —
@@ -275,6 +300,15 @@ Route::middleware(['auth', 'role:Administrador,Recepcionista'])->group(function 
     // 'update': igual que el QR de pago, "reemplazar" no aplica acá — se
     // retira (soft delete) y se manda uno nuevo si hace falta corregir algo.
     Route::resource('avisos', AvisoController::class)->only(['index', 'create', 'store', 'destroy']);
+
+    // Autorizar que el agente biométrico grabe o reemplace la huella de UN
+    // cliente durante 15 minutos. Sin esto, la API rechaza el enrolamiento.
+    Route::post('clientes/{cliente}/enrolamiento', [VentanaEnrolamientoController::class, 'store'])->name('clientes.enrolamiento.abrir');
+    Route::delete('clientes/{cliente}/enrolamiento', [VentanaEnrolamientoController::class, 'destroy'])->name('clientes.enrolamiento.cerrar');
+
+    // Registro MANUAL de asistencia (último recurso si fallan huella y QR).
+    // Solo Administrador y Recepcionista; el Entrenador no.
+    Route::post('clientes/{cliente}/asistencia-manual', [AsistenciaManualController::class, 'store'])->name('clientes.asistencia_manual');
 
     // El Entrenador no borra clientes ni edita/borra pagos (solo registra)
     Route::delete('clientes/{cliente}', [ClienteController::class, 'destroy'])->name('clientes.destroy');
@@ -289,7 +323,7 @@ Route::middleware(['auth', 'role:Administrador,Recepcionista'])->group(function 
 // Administrador + Recepcionista + Entrenador
 // -----------------------------------------------------------------------
 Route::middleware(['auth', 'role:Administrador,Recepcionista,Entrenador'])->group(function () {
-    Route::get('asistencias-qr',  [AsistenciaQrController::class, 'index'])    ->name('asistencias.qr');
+    Route::get('asistencias-qr', [AsistenciaQrController::class, 'index'])->name('asistencias.qr');
     Route::post('asistencias-qr', [AsistenciaQrController::class, 'registrar'])->name('asistencias.qr.registrar');
 
     // Imagen del QR de pago (disco privado): la ven quienes cobran (Registrar Pago)
@@ -368,14 +402,14 @@ Route::middleware(['auth', 'role:Administrador,Entrenador'])->group(function () 
 // -----------------------------------------------------------------------
 Route::middleware(['auth', 'role:Cliente', 'verified'])->group(function () {
     Route::get('mis-asistencias', [AsistenciaController::class, 'misAsistencias'])->name('asistencias.mis');
-    Route::get('mis-pagos',       [PagoController::class,       'misPagos'])      ->name('pagos.mis-pagos');
+    Route::get('mis-pagos', [PagoController::class,       'misPagos'])->name('pagos.mis-pagos');
     Route::get('mis-pagos/{pago}/comprobante', [PagoController::class, 'miComprobante'])->name('pagos.mis.comprobante');
-    Route::get('mi-membresia',    [ClientePortalController::class, 'miMembresia'])->name('portal.membresia');
-    Route::get('mi-rutina',       [ClientePortalController::class, 'miRutina'])   ->name('portal.rutina');
+    Route::get('mi-membresia', [ClientePortalController::class, 'miMembresia'])->name('portal.membresia');
+    Route::get('mi-rutina', [ClientePortalController::class, 'miRutina'])->name('portal.rutina');
 
     Route::get('/portal/carnet/descargar', [ClientePortalController::class, 'descargarCarnet'])->name('portal.carnet.descargar');
 
-    Route::post('/portal/telegram/vincular',      [ClientePortalController::class, 'vincularTelegram'])   ->name('portal.telegram.vincular');
+    Route::post('/portal/telegram/vincular', [ClientePortalController::class, 'vincularTelegram'])->name('portal.telegram.vincular');
     Route::delete('/portal/telegram/desvincular', [ClientePortalController::class, 'desvincularTelegram'])->name('portal.telegram.desvincular');
 
     // Campanita de Avisos (Etapa 3): marca TODOS los no leídos del cliente
@@ -395,14 +429,14 @@ Route::middleware(['auth', 'role:Cliente', 'verified'])->group(function () {
 // Reportes — solo Administrador
 // -----------------------------------------------------------------------
 Route::prefix('reportes')->name('reportes.')->middleware(['auth', 'role:Administrador'])->group(function () {
-    Route::get('clientes-estado',               [ReporteController::class, 'clientesEstado'])              ->name('clientes.estado');
-    Route::get('clientes-estado/pdf',           [ReporteController::class, 'exportClientesEstadoPDF'])     ->name('clientes.estado.pdf');
-    Route::get('clientes-nuevos',               [ReporteController::class, 'clientesNuevos'])              ->name('clientes.nuevos');
-    Route::get('clientes-nuevos/pdf',           [ReporteController::class, 'exportClientesNuevosPDF'])     ->name('clientes.nuevos.pdf');
-    Route::get('clientes-membresia-vencida',    [ReporteController::class, 'clientesMembresiaVencida'])    ->name('clientes.membresia_vencida');
-    Route::get('clientes-membresia-vencida/pdf',[ReporteController::class, 'exportClientesMembresiaVencidaPDF'])->name('clientes.membresia_vencida.pdf');
-    Route::get('pagos-por-mes',                 [ReporteController::class, 'pagosPorMes'])                 ->name('pagos.mes');
-    Route::get('pagos-por-mes/pdf',             [ReporteController::class, 'exportPagosPorMesPDF'])        ->name('pagos.mes.pdf');
+    Route::get('clientes-estado', [ReporteController::class, 'clientesEstado'])->name('clientes.estado');
+    Route::get('clientes-estado/pdf', [ReporteController::class, 'exportClientesEstadoPDF'])->name('clientes.estado.pdf');
+    Route::get('clientes-nuevos', [ReporteController::class, 'clientesNuevos'])->name('clientes.nuevos');
+    Route::get('clientes-nuevos/pdf', [ReporteController::class, 'exportClientesNuevosPDF'])->name('clientes.nuevos.pdf');
+    Route::get('clientes-membresia-vencida', [ReporteController::class, 'clientesMembresiaVencida'])->name('clientes.membresia_vencida');
+    Route::get('clientes-membresia-vencida/pdf', [ReporteController::class, 'exportClientesMembresiaVencidaPDF'])->name('clientes.membresia_vencida.pdf');
+    Route::get('pagos-por-mes', [ReporteController::class, 'pagosPorMes'])->name('pagos.mes');
+    Route::get('pagos-por-mes/pdf', [ReporteController::class, 'exportPagosPorMesPDF'])->name('pagos.mes.pdf');
 });
 
 // -----------------------------------------------------------------------
