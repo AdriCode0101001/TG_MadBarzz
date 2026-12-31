@@ -27,9 +27,12 @@ class PagoCuotasEtapa6Test extends TestCase
 
     private static int $seq = 0;
 
-    private function operador(string $rol = 'Recepcionista'): User
+    private function operador(string $rol = 'Recepcionista', ?int $idSede = null): User
     {
-        return User::factory()->create(['rol_id' => Rol::firstOrCreate(['nombre' => $rol])->id]);
+        return User::factory()->create([
+            'rol_id'  => Rol::firstOrCreate(['nombre' => $rol])->id,
+            'id_sede' => $idSede ?? 1,
+        ]);
     }
 
     private function crearCliente(?Sede $sede = null): Cliente
@@ -37,7 +40,7 @@ class PagoCuotasEtapa6Test extends TestCase
         self::$seq++;
         $s = self::$seq;
 
-        $sede ??= Sede::create(['nombre' => "Sede Etapa6 {$s}", 'direccion' => 'Calle 1', 'activo' => true]);
+        $sede ??= Sede::find(1) ?? Sede::create(['nombre' => 'Sede Principal', 'direccion' => 'Calle 1', 'activo' => true]);
 
         $user = User::factory()->create([
             'rol_id'  => Rol::firstOrCreate(['nombre' => 'Cliente'])->id,

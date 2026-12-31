@@ -4,6 +4,10 @@ namespace App\Policies;
 
 use App\Models\User;
 
+/**
+ * Gestión de cuentas: solo Administrador (routes/web.php).
+ * Cada usuario puede verse y actualizar su propio perfil.
+ */
 class UserPolicy
 {
     public function viewAny(User $user): bool

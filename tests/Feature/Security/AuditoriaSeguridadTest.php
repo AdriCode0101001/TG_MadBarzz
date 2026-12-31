@@ -186,6 +186,7 @@ class AuditoriaSeguridadTest extends TestCase
         $a = MembresiaCliente::find($mc->id);
         $b = MembresiaCliente::find($mc->id);
         $ctl = app(\App\Http\Controllers\PagoController::class);
+        $this->actingAs($this->usuario('Recepcionista'));
 
         foreach ([$a, $b] as $instancia) {
             $ctl->pagarSaldo(\Illuminate\Http\Request::create('/x', 'POST', ['metodo_pago' => 'efectivo']), $instancia);

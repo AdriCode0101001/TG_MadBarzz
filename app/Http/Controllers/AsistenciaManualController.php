@@ -20,6 +20,8 @@ class AsistenciaManualController extends Controller
 {
     public function store(Request $request, Cliente $cliente, AsistenciaService $servicio): RedirectResponse
     {
+        $this->authorize('createManual', Asistencia::class);
+
         $data = $request->validate([
             'motivo' => ['nullable', 'string', 'max:255'],
         ]);

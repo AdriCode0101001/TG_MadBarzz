@@ -16,6 +16,8 @@ class UserController extends Controller
     // =========================
 public function index(Request $request)
 {
+    $this->authorize('viewAny', User::class);
+
     $buscar = $request->input('buscar');
 
     $usuarios = User::with('rol')
@@ -36,6 +38,8 @@ public function index(Request $request)
     // =========================
         public function create()
         {
+            $this->authorize('create', User::class);
+
             $roles = Rol::all(); // Trae todos los roles desde la tabla 'rols' o 'roles'
             return view('users.create', compact('roles'));
         }
@@ -46,6 +50,8 @@ public function index(Request $request)
     // =========================
     public function store(Request $request)
     {
+        $this->authorize('create', User::class);
+
         $request->validate([
             'name'     => 'required|string|max:100',
             'email'    => 'required|email|unique:users,email',
@@ -80,6 +86,7 @@ public function index(Request $request)
     public function edit($id)
     {
         $usuario = User::findOrFail($id);  // Esto lanza 404 si no existe
+        $this->authorize('update', $usuario);
         $roles = Rol::all();
 
         return view('users.edit', compact('usuario', 'roles'));
@@ -93,6 +100,7 @@ public function index(Request $request)
     public function update(Request $request, $id)
     {
         $usuario = User::findOrFail($id);
+        $this->authorize('update', $usuario);
 
         $request->validate([
             'name'   => 'required|string|max:100|unique:users,name,' . $usuario->id,
@@ -127,6 +135,7 @@ public function index(Request $request)
     public function destroy($id)
     {
         $usuario = User::findOrFail($id);
+        $this->authorize('delete', $usuario);
 
         if ($usuario->id === auth()->id()) {
             return back()->with('error', 'No podés eliminar tu propia cuenta.');

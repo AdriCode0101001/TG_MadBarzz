@@ -31,9 +31,12 @@ class PagoCuotasEtapa2Test extends TestCase
 
     private static int $seq = 0;
 
-    private function operador(string $rol = 'Recepcionista'): User
+    private function operador(string $rol = 'Recepcionista', ?int $idSede = null): User
     {
-        return User::factory()->create(['rol_id' => Rol::firstOrCreate(['nombre' => $rol])->id]);
+        return User::factory()->create([
+            'rol_id'  => Rol::firstOrCreate(['nombre' => $rol])->id,
+            'id_sede' => $idSede ?? 1,
+        ]);
     }
 
     private function crearCliente(?Sede $sede = null): Cliente
@@ -41,7 +44,7 @@ class PagoCuotasEtapa2Test extends TestCase
         self::$seq++;
         $s = self::$seq;
 
-        $sede ??= Sede::create(['nombre' => "Sede Cuotas {$s}", 'direccion' => 'Calle 1', 'activo' => true]);
+        $sede ??= Sede::find(1) ?? Sede::create(['nombre' => 'Sede Principal', 'direccion' => 'Calle 1', 'activo' => true]);
 
         $user = User::factory()->create([
             'rol_id'  => Rol::firstOrCreate(['nombre' => 'Cliente'])->id,
@@ -76,7 +79,7 @@ class PagoCuotasEtapa2Test extends TestCase
 
     private function registrarPago(Cliente $cliente, Membresia $membresia, array $extra = [])
     {
-        return $this->actingAs($this->operador())->post('/pagos', array_merge([
+        return $this->actingAs($this->operador('Recepcionista', $cliente->id_sede))->post('/pagos', array_merge([
             'id_cliente'   => $cliente->id_cliente,
             'id_membresia' => $membresia->id_membresia,
             'id_descuento' => $this->sinDescuento()->id,

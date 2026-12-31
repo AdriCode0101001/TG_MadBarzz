@@ -16,6 +16,8 @@ class MembresiaClienteController extends Controller
     // LISTAR
     public function index(Request $request)
     {
+        $this->authorize('viewAny', MembresiaCliente::class);
+
         $buscar = $request->input('buscar');
 
         $membresiasClientes = MembresiaCliente::with(['cliente.persona', 'membresia'])
@@ -39,6 +41,7 @@ class MembresiaClienteController extends Controller
     public function edit($id, MembresiaService $servicio)
     {
         $membresiaCliente = MembresiaCliente::findOrFail($id);
+        $this->authorize('update', $membresiaCliente);
         $clientes         = Cliente::with('persona')->get();
 
         // La fecha de inicio original se conserva; la fecha fin prevista de cada
@@ -71,6 +74,7 @@ class MembresiaClienteController extends Controller
         ]);
 
         $membresiaCliente = MembresiaCliente::findOrFail($id);
+        $this->authorize('update', $membresiaCliente);
         $membresia        = Membresia::findOrFail($request->id_membresia);
         $descuento        = Descuento::activos()->findOrFail($request->id_descuento);
 
@@ -118,6 +122,7 @@ class MembresiaClienteController extends Controller
     public function destroy($id)
     {
         $membresiaCliente = MembresiaCliente::findOrFail($id);
+        $this->authorize('delete', $membresiaCliente);
         $membresiaCliente->delete();
 
         return redirect()->route('membresia_cliente.index')

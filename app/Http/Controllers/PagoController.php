@@ -21,6 +21,8 @@ class PagoController extends Controller
 {
 public function index(Request $request)
 {
+    $this->authorize('viewAny', Pago::class);
+
     $buscar = $request->input('buscar');
 
     $pagos = Pago::with(['cliente.persona', 'membresia', 'membresiaCliente'])
@@ -91,6 +93,8 @@ public function index(Request $request)
 
     public function create(MembresiaService $servicio)
     {
+        $this->authorize('create', Pago::class);
+
         $clientes = Cliente::with('persona')->get();
 
         // Cada membresía lleva su fecha de fin prevista (si se registra hoy),
@@ -188,8 +192,20 @@ public function index(Request $request)
      */
     public function store(Request $request, MembresiaService $servicio)
     {
+        $this->authorize('create', Pago::class);
+
         $request->validate([
-            'id_cliente'    => 'required|exists:clientes,id_cliente',
+            'id_cliente'    => [
+                'required',
+                Rule::exists('clientes', 'id_cliente')->whereNull('deleted_at')->where(function ($q) use ($request) {
+                    $user = $request->user();
+                    // El Administrador cobra en cualquier sede (SedeScope no lo filtra).
+                    // El resto del personal solo puede cobrar clientes de su sede.
+                    if ($user && ! $user->hasRole('Administrador') && $user->id_sede) {
+                        $q->where('id_sede', $user->id_sede);
+                    }
+                }),
+            ],
             'id_membresia'  => 'required|exists:membresias,id_membresia',
             'id_descuento'  => [
                 'required',
@@ -207,9 +223,10 @@ public function index(Request $request)
 
         $membresia = Membresia::findOrFail($request->id_membresia);
         $descuento = Descuento::activos()->findOrFail($request->id_descuento);
-        // Sin SedeScope: la vigencia de la membresía es del cliente sin importar
-        // en qué sede se registre el pago (mismo criterio que membresiaMasReciente).
-        $cliente   = Cliente::withoutGlobalScope(SedeScope::class)->findOrFail($request->id_cliente);
+        // SedeScope: el personal de una sede no cobra ni activa clientes de otra.
+        // El Administrador sigue viendo todas las sedes. La vigencia de la
+        // membresía (fechas) sigue siendo del cliente, no de la sede del cobro.
+        $cliente   = Cliente::findOrFail($request->id_cliente);
 
         // Precio SIEMPRE calculado en el servidor: se ignora cualquier valor
         // manipulado.
@@ -313,6 +330,8 @@ public function index(Request $request)
      */
     public function pagarSaldo(Request $request, MembresiaCliente $membresiaCliente)
     {
+        $this->authorize('create', Pago::class);
+
         if (!$membresiaCliente->tieneSaldoPendiente()) {
             return redirect()->route('pagos.index')
                 ->with('error', 'Esta membresía no tiene saldo pendiente.');
@@ -382,6 +401,8 @@ public function index(Request $request)
      */
     public function comprobante(Pago $pago)
     {
+        $this->authorize('view', $pago);
+
         abort_unless($pago->imagen_qr && Storage::disk('privado')->exists($pago->imagen_qr), 404);
 
         return Storage::disk('privado')->response($pago->imagen_qr);
@@ -406,6 +427,8 @@ public function index(Request $request)
     public function show($id)
     {
         $pago = Pago::with(['cliente.persona', 'membresia', 'membresiaCliente'])->findOrFail($id);
+        $this->authorize('view', $pago);
+
         return view('pagos.show', compact('pago'));
     }
 
@@ -428,6 +451,7 @@ public function index(Request $request)
 public function edit($id)
 {
     $pago = Pago::with(['cliente.persona', 'membresia'])->findOrFail($id);
+    $this->authorize('update', $pago);
     $clientes = Cliente::with('persona')->get();
     $membresias = Membresia::all(); // <--- Aquí traemos todas las membresías
 
@@ -437,6 +461,8 @@ public function edit($id)
 
     public function update(Request $request, Pago $pago)
     {
+        $this->authorize('update', $pago);
+
         $validated = $request->validate([
             'id_cliente'    => 'required|exists:clientes,id_cliente',
             'id_membresia'  => 'required|exists:membresias,id_membresia',
@@ -494,6 +520,8 @@ public function edit($id)
      */
     public function destroy(Pago $pago)
     {
+        $this->authorize('delete', $pago);
+
         DB::transaction(function () use ($pago) {
             if ($pago->id_membresia_cliente) {
                 $membresiaCliente = MembresiaCliente::find($pago->id_membresia_cliente);

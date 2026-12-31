@@ -11,6 +11,8 @@ class AsistenciaController extends Controller
     // Mostrar asistencias del cliente autenticado
     public function misAsistencias()
     {
+        $this->authorize('viewAny', Asistencia::class);
+
         // Buscar el cliente asociado al usuario autenticado
         $cliente = Cliente::where('id_usuario', Auth::id())->first();
 

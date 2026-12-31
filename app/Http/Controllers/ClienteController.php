@@ -12,6 +12,7 @@ use App\Services\UsernameService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Validation\Rules\Password;
 
@@ -20,6 +21,8 @@ class ClienteController extends Controller
     // INDEX
     public function index(Request $request)
     {
+        $this->authorize('viewAny', Cliente::class);
+
         $buscar = $request->input('buscar');
 
         // withCount('huellas'): la columna "Huella" del listado necesita saber
@@ -47,12 +50,16 @@ class ClienteController extends Controller
     // CREATE
     public function create()
     {
+        $this->authorize('create', Cliente::class);
+
         return view('clientes.create');
     }
 
     // STORE
     public function store(Request $request, UsernameService $usernames)
     {
+        $this->authorize('create', Cliente::class);
+
         // El teléfono llega ya normalizado a formato internacional por el
         // middleware NormalizarTelefono (arma codigo+numero en el servidor).
         $request->validate([
@@ -87,45 +94,47 @@ class ClienteController extends Controller
             'tutor_ci.regex' => 'La cédula de identidad del tutor no tiene un formato válido.',
         ]);
 
-        $persona = Persona::create([
-            'nombre_completo' => $request->nombre_completo,
-            'apellido_paterno' => $request->apellido_paterno,
-            'apellido_materno' => $request->apellido_materno,
-            'ci' => $request->ci,
-            'telefono' => $request->telefono,
-            'genero' => $request->genero,
-            'fecha_nacimiento' => $request->fecha_nacimiento,
-        ]);
+        DB::transaction(function () use ($request, $usernames) {
+            $persona = Persona::create([
+                'nombre_completo' => $request->nombre_completo,
+                'apellido_paterno' => $request->apellido_paterno,
+                'apellido_materno' => $request->apellido_materno,
+                'ci' => $request->ci,
+                'telefono' => $request->telefono,
+                'genero' => $request->genero,
+                'fecha_nacimiento' => $request->fecha_nacimiento,
+            ]);
 
-        $usuario = User::create([
-            // Username generado: primer nombre.apellido paterno.inicial materno
-            'name' => $usernames->generar(
-                $request->nombre_completo,
-                $request->apellido_paterno,
-                $request->apellido_materno
-            ),
-            'email' => $request->email,
-            'password' => Hash::make($request->password),
-            'rol_id' => Rol::firstOrCreate(['nombre' => 'Cliente'])->id,
-            // Verificado de entrada: lo da de alta el personal en persona, no
-            // hace falta que confirme su correo (el
-            // auto-registro público está desactivado).
-            'email_verified_at' => now(),
-            // La tabla "users" tiene id_sede con default(1) a nivel de BD —
-            // sin esto, el usuario del cliente quedaría con la sede por
-            // defecto aunque Cliente.id_sede sea otra (BelongsToSede la toma
-            // de Auth::user()->id_sede más abajo), y SedeScope lo dejaría
-            // sin ver su propio registro en cuanto la sede real no sea la 1.
-            'id_sede' => Auth::user()->id_sede,
-        ]);
+            $usuario = User::create([
+                // Username generado: primer nombre.apellido paterno.inicial materno
+                'name' => $usernames->generar(
+                    $request->nombre_completo,
+                    $request->apellido_paterno,
+                    $request->apellido_materno
+                ),
+                'email' => $request->email,
+                'password' => Hash::make($request->password),
+                'rol_id' => Rol::firstOrCreate(['nombre' => 'Cliente'])->id,
+                // Verificado de entrada: lo da de alta el personal en persona, no
+                // hace falta que confirme su correo (el
+                // auto-registro público está desactivado).
+                'email_verified_at' => now(),
+                // La tabla "users" tiene id_sede con default(1) a nivel de BD —
+                // sin esto, el usuario del cliente quedaría con la sede por
+                // defecto aunque Cliente.id_sede sea otra (BelongsToSede la toma
+                // de Auth::user()->id_sede más abajo), y SedeScope lo dejaría
+                // sin ver su propio registro en cuanto la sede real no sea la 1.
+                'id_sede' => Auth::user()->id_sede,
+            ]);
 
-        Cliente::create([
-            'id_persona' => $persona->id_persona,
-            'dias_asistidos' => 0, // siempre 0 al crear: el cliente recién empieza
-            'estado' => $request->estado,
-            'id_usuario' => $usuario->id,
-            ...$this->datosConsentimientoHuella($request, new Cliente, $request->fecha_nacimiento),
-        ]);
+            Cliente::create([
+                'id_persona' => $persona->id_persona,
+                'dias_asistidos' => 0, // siempre 0 al crear: el cliente recién empieza
+                'estado' => $request->estado,
+                'id_usuario' => $usuario->id,
+                ...$this->datosConsentimientoHuella($request, new Cliente, $request->fecha_nacimiento),
+            ]);
+        });
 
         return redirect()->route('clientes.index')->with('success', 'Cliente, persona y usuario registrados correctamente.');
     }
@@ -136,6 +145,7 @@ class ClienteController extends Controller
         // 'huellas' cargada para la sección de biometría (borrado, Admin
         // únicamente) — ver clientes/edit.blade.php y HuellaController.
         $cliente = Cliente::with(['persona', 'user', 'huellas'])->findOrFail($id);
+        $this->authorize('update', $cliente);
 
         if (! $cliente->persona || ! $cliente->user) {
             return redirect()->route('clientes.index')->with('error', 'Este cliente no tiene relaciones completas.');
@@ -148,6 +158,7 @@ class ClienteController extends Controller
     public function update(Request $request, $id)
     {
         $cliente = Cliente::with(['persona', 'user'])->findOrFail($id);
+        $this->authorize('update', $cliente);
         $persona = $cliente->persona;
         $usuario = $cliente->user;
 
@@ -193,32 +204,34 @@ class ClienteController extends Controller
             'tutor_ci.regex' => 'La cédula de identidad del tutor no tiene un formato válido.',
         ]);
 
-        $persona->update([
-            'nombre_completo' => $request->nombre_completo,
-            'apellido_paterno' => $request->apellido_paterno,
-            'apellido_materno' => $request->apellido_materno,
-            'ci' => $request->ci,
-            'telefono' => $request->telefono,
-            'genero' => $request->genero,
-            'fecha_nacimiento' => $request->fecha_nacimiento,
-        ]);
-
-        $usuario->update([
-            'name' => $request->name,
-            'email' => $request->email,
-        ]);
-
-        if ($request->filled('password')) {
-            $usuario->update([
-                'password' => Hash::make($request->password),
+        DB::transaction(function () use ($request, $cliente, $persona, $usuario) {
+            $persona->update([
+                'nombre_completo' => $request->nombre_completo,
+                'apellido_paterno' => $request->apellido_paterno,
+                'apellido_materno' => $request->apellido_materno,
+                'ci' => $request->ci,
+                'telefono' => $request->telefono,
+                'genero' => $request->genero,
+                'fecha_nacimiento' => $request->fecha_nacimiento,
             ]);
-        }
 
-        $cliente->update([
-            'dias_asistidos' => $request->dias_asistidos,
-            'estado' => $request->estado,
-            ...$this->datosConsentimientoHuella($request, $cliente, $request->fecha_nacimiento),
-        ]);
+            $usuario->update([
+                'name' => $request->name,
+                'email' => $request->email,
+            ]);
+
+            if ($request->filled('password')) {
+                $usuario->update([
+                    'password' => Hash::make($request->password),
+                ]);
+            }
+
+            $cliente->update([
+                'dias_asistidos' => $request->dias_asistidos,
+                'estado' => $request->estado,
+                ...$this->datosConsentimientoHuella($request, $cliente, $request->fecha_nacimiento),
+            ]);
+        });
 
         return redirect()->route('clientes.index')->with('success', 'Cliente actualizado correctamente.');
     }
@@ -278,18 +291,22 @@ class ClienteController extends Controller
 
     public function destroy(Cliente $cliente)
     {
-        // Eliminar el cliente (soft delete)
-        $cliente->delete();
+        $this->authorize('delete', $cliente);
 
-        // Eliminar la persona asociada
-        if ($cliente->persona) {
-            $cliente->persona->delete();
-        }
+        DB::transaction(function () use ($cliente) {
+            $cliente->pushSubscriptions()->delete();
 
-        // Eliminar el usuario asociado
-        if ($cliente->user) {
-            $cliente->user->delete();
-        }
+            $cliente->delete();
+
+            if ($cliente->persona) {
+                $cliente->persona->delete();
+            }
+
+            if ($cliente->user) {
+                $cliente->user->tokens()->delete();
+                $cliente->user->delete();
+            }
+        });
 
         return redirect()->route('clientes.index')->with('success', 'Cliente, persona y usuario eliminados lógicamente.');
     }
@@ -314,6 +331,8 @@ class ClienteController extends Controller
      */
     public function show(Cliente $cliente)
     {
+        $this->authorize('view', $cliente);
+
         $cliente->load(['persona', 'user', 'membresias']);
 
         // Membresía activa más reciente (vigente por fecha y con pago registrado)

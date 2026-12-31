@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Asistencia;
 use App\Models\Cliente;
 use App\Services\AsistenciaService;
 use Illuminate\Http\JsonResponse;
@@ -18,6 +19,8 @@ class AsistenciaQrController extends Controller
 {
     public function index(): View
     {
+        $this->authorize('viewAny', Asistencia::class);
+
         return view('asistencias.qr');
     }
 
@@ -27,6 +30,8 @@ class AsistenciaQrController extends Controller
      */
     public function registrar(Request $request, AsistenciaService $servicio): JsonResponse
     {
+        $this->authorize('create', Asistencia::class);
+
         $request->validate([
             'qr_token' => ['required', 'string', 'max:100'],
         ]);
