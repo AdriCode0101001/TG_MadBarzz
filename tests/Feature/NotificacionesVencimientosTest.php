@@ -59,6 +59,7 @@ class NotificacionesVencimientosTest extends TestCase
             'fecha_fin'    => now()->addDays($diasParaVencer)->toDateString(),
             'precio_final' => 100,
             'id_sede'      => $sede->id_sede,
+            'estado'       => MembresiaCliente::ESTADO_ACTIVA,
         ]);
     }
 

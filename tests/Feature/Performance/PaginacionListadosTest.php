@@ -37,7 +37,7 @@ class PaginacionListadosTest extends TestCase
         return User::factory()->create(['rol_id' => Rol::firstOrCreate(['nombre' => 'Administrador'])->id]);
     }
 
-    private function persona(string $prefix, string $ciBuscable = null): Persona
+    private function persona(string $prefix, ?string $ciBuscable = null): Persona
     {
         $s = $this->seq();
 

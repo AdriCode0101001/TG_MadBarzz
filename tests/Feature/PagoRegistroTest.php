@@ -277,10 +277,10 @@ class PagoRegistroTest extends TestCase
              ->get("/mis-pagos/{$pago->id_pago}/comprobante")
              ->assertStatus(200);
 
-        // Otro cliente: 403
+        // Otro cliente: 404 (no se revela si el pago existe)
         $this->actingAs($clienteB->user)
              ->get("/mis-pagos/{$pago->id_pago}/comprobante")
-             ->assertStatus(403);
+             ->assertStatus(404);
     }
 
     // ── 1. Nombre completo en el listado y el detalle ─────────────────────────

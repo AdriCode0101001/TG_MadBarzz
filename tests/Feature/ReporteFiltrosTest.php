@@ -30,10 +30,11 @@ class ReporteFiltrosTest extends TestCase
         return User::factory()->create(['rol_id' => Rol::firstOrCreate(['nombre' => 'Administrador'])->id]);
     }
 
-    private function crearCliente(string $telefono = '+59171234567'): Cliente
+    private function crearCliente(?string $telefono = null): Cliente
     {
         self::$seq++;
         $s = self::$seq;
+        $telefono ??= '+59171'.str_pad((string) $s, 6, '0', STR_PAD_LEFT);
 
         $user = User::factory()->create(['rol_id' => Rol::firstOrCreate(['nombre' => 'Cliente'])->id]);
 
