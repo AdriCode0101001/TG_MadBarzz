@@ -21,7 +21,7 @@ class AvisoController extends Controller
         $avisos = Aviso::with('usuario')
             ->withCount('lecturas')
             ->orderByDesc('created_at')
-            ->get();
+            ->paginate(20);
 
         $totalClientes = Cliente::count();
 

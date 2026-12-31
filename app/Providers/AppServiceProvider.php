@@ -5,7 +5,6 @@ namespace App\Providers;
 use App\Listeners\ExigirCifradoDeRespaldo;
 use App\Listeners\RegistrarEventosDeSeguridad;
 use App\Notifications\Channels\WebPushChannel;
-use App\Services\WhatsappService;
 use App\View\Composers\AvisosClienteComposer;
 use App\View\Composers\SuperadminFooterComposer;
 use Illuminate\Auth\Events\Failed;
@@ -21,9 +20,7 @@ class AppServiceProvider extends ServiceProvider
 {
     public function register()
     {
-        $this->app->singleton(WhatsappService::class, function ($app) {
-            return new WhatsappService;
-        });
+        //
     }
 
     /**

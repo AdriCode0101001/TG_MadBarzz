@@ -75,6 +75,9 @@
                     </tbody>
                 </table>
             </div>
+            @if ($avisos->hasPages())
+                <div class="card-footer">{{ $avisos->links() }}</div>
+            @endif
         </div>
     </div>
 </div>

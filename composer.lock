@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "1fbd8ca8aafb592a0d951d029be2f435",
+    "content-hash": "9984b128ed0b4b1cdb40c1981cbeacc1",
     "packages": [
         {
             "name": "anourvalar/eloquent-serialize",
@@ -2704,70 +2704,6 @@
             },
             "time": "2026-12-24T11:40:18+00:00",
             "published-time": "2026-12-24T11:44:02+00:00"
-        },
-        {
-            "name": "ladumor/laravel-pwa",
-            "version": "v0.0.5",
-            "source": {
-                "type": "git",
-                "url": "https://github.com/shailesh-ladumor/laravel-pwa.git",
-                "reference": "50613c526cae7f7637a73afe634a5423d745697c"
-            },
-            "dist": {
-                "type": "zip",
-                "url": "https://api.github.com/repos/shailesh-ladumor/laravel-pwa/zipball/50613c526cae7f7637a73afe634a5423d745697c",
-                "reference": "50613c526cae7f7637a73afe634a5423d745697c",
-                "shasum": ""
-            },
-            "require": {
-                "illuminate/support": ">=5.4",
-                "php": ">=5.6"
-            },
-            "type": "library",
-            "extra": {
-                "laravel": {
-                    "aliases": {
-                        "LaravelPwa": "Ladumor\\LaravelPwa\\LaravelPwa"
-                    },
-                    "providers": [
-                        "\\Ladumor\\LaravelPwa\\PWAServiceProvider"
-                    ]
-                }
-            },
-            "autoload": {
-                "psr-4": {
-                    "Ladumor\\LaravelPwa\\": "src/"
-                }
-            },
-            "notification-url": "https://packagist.org/downloads/",
-            "license": [
-                "MIT"
-            ],
-            "authors": [
-                {
-                    "name": "Shailesh Ladumor",
-                    "email": "shaileshmladumor@gmail.com"
-                }
-            ],
-            "description": "this package used for the make pwa website.",
-            "keywords": [
-                "laravel",
-                "laravel-pwa",
-                "php",
-                "pwa-laravel"
-            ],
-            "support": {
-                "issues": "https://github.com/shailesh-ladumor/laravel-pwa/issues",
-                "source": "https://github.com/shailesh-ladumor/laravel-pwa/tree/v0.0.5"
-            },
-            "funding": [
-                {
-                    "url": "https://www.buymeacoffee.com/ladumor",
-                    "type": "custom"
-                }
-            ],
-            "time": "2025-05-28T10:05:47+00:00",
-            "published-time": "2025-05-28T10:07:16+00:00"
         },
         {
             "name": "laravel/framework",
@@ -9481,61 +9417,6 @@
             },
             "time": "2025-12-02T11:56:42+00:00",
             "published-time": "2025-12-11T21:29:16+00:00"
-        },
-        {
-            "name": "twilio/sdk",
-            "version": "8.15.1",
-            "source": {
-                "type": "git",
-                "url": "https://github.com/twilio/twilio-php.git",
-                "reference": "db454d04db19f7af749b639eac744867047bcb60"
-            },
-            "dist": {
-                "type": "zip",
-                "url": "https://api.github.com/repos/twilio/twilio-php/zipball/db454d04db19f7af749b639eac744867047bcb60",
-                "reference": "db454d04db19f7af749b639eac744867047bcb60",
-                "shasum": ""
-            },
-            "require": {
-                "php": ">=7.1.0"
-            },
-            "require-dev": {
-                "friendsofphp/php-cs-fixer": "3.94.2",
-                "guzzlehttp/guzzle": "7.15.3",
-                "phpunit/phpunit": "9.6.34"
-            },
-            "suggest": {
-                "guzzlehttp/guzzle": "An HTTP client to execute the API requests"
-            },
-            "type": "library",
-            "autoload": {
-                "psr-4": {
-                    "Twilio\\": "src/Twilio/"
-                }
-            },
-            "notification-url": "https://packagist.org/downloads/",
-            "license": [
-                "MIT"
-            ],
-            "authors": [
-                {
-                    "name": "Twilio API Team",
-                    "email": "api@twilio.com"
-                }
-            ],
-            "description": "A PHP wrapper for Twilio's API",
-            "homepage": "https://github.com/twilio/twilio-php",
-            "keywords": [
-                "api",
-                "sms",
-                "twilio"
-            ],
-            "support": {
-                "issues": "https://github.com/twilio/twilio-php/issues",
-                "source": "https://github.com/twilio/twilio-php/tree/8.15.1"
-            },
-            "time": "2026-12-15T12:39:56+00:00",
-            "published-time": "2026-12-15T13:00:58+00:00"
         },
         {
             "name": "vlucas/phpdotenv",

@@ -49,7 +49,7 @@
                 <div class="mb-cli-kpi__icon" style="background:rgba(16,185,129,.15);color:#10b981;">
                     <i class="fa-solid fa-users"></i>
                 </div>
-                <div class="mb-cli-kpi__val">{{ $clientes->count() }}</div>
+                <div class="mb-cli-kpi__val">{{ $clientes }}</div>
                 <div class="mb-cli-kpi__label">Clientes activos</div>
             </div>
         </div>

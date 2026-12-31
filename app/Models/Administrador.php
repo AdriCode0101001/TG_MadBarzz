@@ -32,7 +32,6 @@ class Administrador extends Model
         'area_responsable',
         'estado'
     ];
-        protected $dates = ['deleted_at']; // 👈 opcional, Laravel lo infiere
 
 
     public function persona()

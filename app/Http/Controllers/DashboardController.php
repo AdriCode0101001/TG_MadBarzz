@@ -18,7 +18,7 @@ class DashboardController extends Controller
     public function index()
     {
         // Se cargan TODOS (activos e inactivos) para poder filtrarlos en la vista.
-        $clientes = Cliente::with(['persona', 'user'])->get();
+        $clientes = Cliente::with(['persona', 'user', 'membresiasSinFiltroSede' => fn ($q) => $q->orderByDesc('fecha_fin')->orderByDesc('id')])->get();
         $entrenadores = Entrenador::with('persona')->get();
 
         // Aviso de vencimiento del QR de pago: solo relevante para el Admin
@@ -72,7 +72,7 @@ class DashboardController extends Controller
             ->where('id_usuario', $user->id)
             ->orderByDesc('fecha')
             ->get();
-        $clientes = Cliente::with('persona')->get();
+        $clientes = Cliente::query()->count();
         $asistenciasHoy = Asistencia::whereDate('fecha_hora_entrada', Carbon::today())->count();
 
         return view('dashboard.entrenador', compact('entrenador', 'rutinas', 'clientes', 'asistenciasHoy'));

@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\SoftDeletes;
 use Spatie\Activitylog\LogOptions;
@@ -9,7 +10,7 @@ use Spatie\Activitylog\Traits\LogsActivity;
 
 class Persona extends Model
 {
-    use SoftDeletes, LogsActivity;
+    use HasFactory, SoftDeletes, LogsActivity;
 
     public function getActivitylogOptions(): LogOptions
     {
@@ -47,7 +48,6 @@ class Persona extends Model
         'fecha_nacimiento',
     ];
 
-    protected $dates = ['deleted_at'];
 
     /**
      * Separa el código de país del número para mostrarlo legible en reportes,

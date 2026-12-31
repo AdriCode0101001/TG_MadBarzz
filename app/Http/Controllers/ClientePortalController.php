@@ -99,7 +99,7 @@ class ClientePortalController extends Controller
             return view('portal.mi-rutina', $datos);
         }
 
-        $sedeId = $cliente->id_sede ?? 1;
+        $sedeId = $cliente->id_sede ?? (int) (\App\Models\Sede::orderBy('id_sede')->value('id_sede') ?: 1);
 
         $calendario = CalendarioMusculo::with('grupoMuscular')
             ->where('id_sede', $sedeId)
@@ -171,7 +171,7 @@ class ClientePortalController extends Controller
     public function vincularTelegram(Request $request): RedirectResponse
     {
         $request->validate([
-            'telegram_chat_id' => 'required|string|max:50',
+            'telegram_chat_id' => ['required', 'string', 'max:50', 'regex:/^-?\d+$/'],
         ]);
 
         $cliente = Cliente::where('id_usuario', Auth::id())->first();
@@ -250,8 +250,8 @@ class ClientePortalController extends Controller
             // El servidor hace POST a esta URL: solo servicios push conocidos
             // (evita que un cliente lo apunte a la red interna).
             'endpoint' => ['required', 'string', 'max:500', 'regex:#^https://([a-z0-9-]+\.)*(fcm\.googleapis\.com|android\.googleapis\.com|push\.services\.mozilla\.com|push\.apple\.com|notify\.windows\.com)(:443)?/#i'],
-            'p256dh' => 'required|string',
-            'auth' => 'required|string',
+            'p256dh' => 'required|string|max:255',
+            'auth' => 'required|string|max:255',
         ]);
 
         $cliente = Cliente::where('id_usuario', Auth::id())->first();

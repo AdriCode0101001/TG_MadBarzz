@@ -28,5 +28,4 @@ class Rol extends Model
         'nombre',
     ];
 
-    protected $dates = ['deleted_at']; // Campo de eliminación lógica
 }

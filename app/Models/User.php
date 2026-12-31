@@ -141,18 +141,7 @@ class User extends Authenticatable implements FilamentUser, MustVerifyEmail
      */
     public function nombreCompleto(): ?string
     {
-        foreach (['administradores', 'recepcionistas', 'entrenadores', 'clientes'] as $tabla) {
-            $nombre = \Illuminate\Support\Facades\DB::table($tabla)
-                ->join('personas', 'personas.id_persona', '=', "{$tabla}.id_persona")
-                ->where("{$tabla}.id_usuario", $this->id)
-                ->value('personas.nombre_completo');
-
-            if ($nombre) {
-                return $nombre;
-            }
-        }
-
-        return null;
+        return $this->personaVinculada()?->nombre_completo;
     }
 
     /**
@@ -164,17 +153,43 @@ class User extends Authenticatable implements FilamentUser, MustVerifyEmail
      */
     public function nombreCompletoConApellido(): ?string
     {
+        $persona = $this->personaVinculada();
+
+        if (! $persona || ! $persona->nombre_completo) {
+            return null;
+        }
+
+        return trim($persona->nombre_completo.' '.($persona->apellido_paterno ?? ''));
+    }
+
+    private ?object $personaVinculadaCache = null;
+
+    private bool $personaVinculadaCargada = false;
+
+    private function personaVinculada(): ?object
+    {
+        if ($this->personaVinculadaCargada) {
+            return $this->personaVinculadaCache;
+        }
+
+        $persona = null;
+
         foreach (['administradores', 'recepcionistas', 'entrenadores', 'clientes'] as $tabla) {
             $persona = \Illuminate\Support\Facades\DB::table($tabla)
                 ->join('personas', 'personas.id_persona', '=', "{$tabla}.id_persona")
                 ->where("{$tabla}.id_usuario", $this->id)
+                ->whereNull("{$tabla}.deleted_at")
+                ->whereNull('personas.deleted_at')
                 ->first(['personas.nombre_completo', 'personas.apellido_paterno']);
 
-            if ($persona && $persona->nombre_completo) {
-                return trim($persona->nombre_completo . ' ' . ($persona->apellido_paterno ?? ''));
+            if ($persona) {
+                break;
             }
         }
 
-        return null;
+        $this->personaVinculadaCache = $persona;
+        $this->personaVinculadaCargada = true;
+
+        return $persona;
     }
 }

@@ -40,7 +40,6 @@ class Entrenador extends Model
         'especialidad'   => 'array',
     ];
 
-        protected $dates = ['deleted_at']; // 👈 opcional
 
 
     public function persona()

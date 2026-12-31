@@ -115,10 +115,15 @@ class LoginLockoutService
      */
     public function registrarFallo(string $login, string $ip): void
     {
-        $registro = LoginLockout::firstOrCreate(
-            ['login' => $this->normalizarLogin($login), 'ip' => $ip],
-            ['attempts' => 0, 'lockout_level' => 0]
-        );
+        \Illuminate\Support\Facades\DB::transaction(function () use ($login, $ip) {
+        $clave = ['login' => $this->normalizarLogin($login), 'ip' => $ip];
+
+        $registro = LoginLockout::where($clave)->lockForUpdate()->first();
+
+        if (! $registro) {
+            LoginLockout::firstOrCreate($clave, ['attempts' => 0, 'lockout_level' => 0]);
+            $registro = LoginLockout::where($clave)->lockForUpdate()->firstOrFail();
+        }
 
         $registro->attempts++;
 
@@ -148,6 +153,7 @@ class LoginLockoutService
         }
 
         $registro->save();
+        });
     }
 
     /** Duración de bloqueo para el escalón dado (0-based): 3 -> 6 -> 12 -> 15 (tope). */

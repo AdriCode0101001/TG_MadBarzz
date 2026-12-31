@@ -31,7 +31,6 @@ class Recepcionista extends Model
         'estado',
         'id_sede',
     ];
- protected $dates = ['deleted_at']; // opcional, Laravel lo infiere
 
 
     public function persona() {

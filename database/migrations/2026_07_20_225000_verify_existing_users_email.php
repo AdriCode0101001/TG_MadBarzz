@@ -33,6 +33,7 @@ return new class extends Migration
      */
     public function down(): void
     {
-        //
+        // Irreversible a propósito: no se puede distinguir qué cuentas ya
+        // estaban verificadas antes de esta migración. No se desverifica a nadie.
     }
 };

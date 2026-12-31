@@ -36,6 +36,7 @@ use App\Http\Controllers\RutinaController;
 use App\Http\Controllers\UserController;
 use App\Http\Controllers\VentanaEnrolamientoController;
 use App\Models\Membresia;
+use App\Models\Sede;
 use App\Services\ContenidoHomeService;
 use App\Services\EntrenadorPublicoService;
 use App\Services\HorarioEntrenadorPublicoService;
@@ -60,7 +61,8 @@ Route::get('/', function () {
     $horarioServicio = new HorarioEntrenadorPublicoService;
     $diasHorario = HorarioEntrenadorPublicoService::DIAS;
     $franjasHorario = $horarioServicio->franjas();
-    $gridHorario = $horarioServicio->grid(1);
+    $idSedePrincipal = (int) (Sede::orderBy('id_sede')->value('id_sede') ?: 1);
+    $gridHorario = $horarioServicio->grid($idSedePrincipal);
 
     // Imágenes de contenido de la home (hero, servicios, CTA, etc.): las que
     // el Admin subió desde "Imágenes de la Home", o el placeholder de
@@ -71,7 +73,7 @@ Route::get('/', function () {
     // marquee de la home. Mismo criterio de sede que el horario (Sede
     // Principal, id 1) — se actualiza solo al agregar/editar/desactivar un
     // entrenador o cambiarle la foto, sin tocar código.
-    $entrenadoresPublicos = (new EntrenadorPublicoService)->activos(1);
+    $entrenadoresPublicos = (new EntrenadorPublicoService)->activos($idSedePrincipal);
 
     return view('welcome-gymon', compact('waLink', 'contenidoHome', 'membresias', 'diasHorario', 'franjasHorario', 'gridHorario', 'imagenesHome', 'entrenadoresPublicos'));
 })->name('home');
