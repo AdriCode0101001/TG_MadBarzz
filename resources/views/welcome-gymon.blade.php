@@ -916,5 +916,6 @@
     });
   })();
   </script>
+  @include('partials.limpiar-cache-logout')
 </body>
 </html>

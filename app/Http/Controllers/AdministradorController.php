@@ -7,6 +7,7 @@ use App\Models\Persona;
 use App\Models\Rol;
 use App\Models\User;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Validation\Rules\Password;
 
@@ -62,29 +63,31 @@ public function index(Request $request)
             'estado'          => 'required|in:activo,inactivo',
         ]);
 
-        $persona = Persona::create($request->only([
-            'nombre_completo', 'apellido_paterno', 'apellido_materno',
-            'ci', 'telefono', 'genero', 'fecha_nacimiento'
-        ]));
+        DB::transaction(function () use ($request) {
+            $persona = Persona::create($request->only([
+                'nombre_completo', 'apellido_paterno', 'apellido_materno',
+                'ci', 'telefono', 'genero', 'fecha_nacimiento'
+            ]));
 
-        $rolAdmin = Rol::where('nombre', 'Administrador')->first();
+            $rolAdmin = Rol::where('nombre', 'Administrador')->first();
 
-        $usuario = User::create([
-            'name'     => $request->name,
-            'email'    => $request->email,
-            'password' => Hash::make($request->password),
-            'rol_id'   => $rolAdmin->id,
-            // Personal: verificado desde que se crea, no requiere confirmar correo.
-            'email_verified_at' => now(),
-        ]);
+            $usuario = User::create([
+                'name'     => $request->name,
+                'email'    => $request->email,
+                'password' => Hash::make($request->password),
+                'rol_id'   => $rolAdmin->id,
+                // Personal: verificado desde que se crea, no requiere confirmar correo.
+                'email_verified_at' => now(),
+            ]);
 
-        Administrador::create([
-            'id_persona' => $persona->id_persona,
-            'id_usuario' => $usuario->id,
-            'nivel_acceso' => $request->nivel_acceso,
-            'area_responsable' => $request->area_responsable,
-            'estado' => $request->estado,
-        ]);
+            Administrador::create([
+                'id_persona' => $persona->id_persona,
+                'id_usuario' => $usuario->id,
+                'nivel_acceso' => $request->nivel_acceso,
+                'area_responsable' => $request->area_responsable,
+                'estado' => $request->estado,
+            ]);
+        });
 
         return redirect()->route('administradores.index')->with('success', 'Administrador creado correctamente.');
     }
@@ -125,27 +128,29 @@ public function index(Request $request)
             'password'        => ['nullable', 'string', Password::defaults()],
         ]);
 
-        $administrador->persona->update($request->only([
-            'nombre_completo', 'apellido_paterno', 'apellido_materno',
-            'ci', 'telefono', 'genero', 'fecha_nacimiento'
-        ]));
+        DB::transaction(function () use ($request, $administrador) {
+            $administrador->persona->update($request->only([
+                'nombre_completo', 'apellido_paterno', 'apellido_materno',
+                'ci', 'telefono', 'genero', 'fecha_nacimiento'
+            ]));
 
-        $usuarioData = [
-            'name' => $request->name,
-            'email' => $request->email,
-        ];
+            $usuarioData = [
+                'name' => $request->name,
+                'email' => $request->email,
+            ];
 
-        if ($request->filled('password')) {
-            $usuarioData['password'] = Hash::make($request->password);
-        }
+            if ($request->filled('password')) {
+                $usuarioData['password'] = Hash::make($request->password);
+            }
 
-        $administrador->user->update($usuarioData);
+            $administrador->user->update($usuarioData);
 
-        $administrador->update([
-            'nivel_acceso'    => $request->nivel_acceso,
-            'area_responsable' => $request->area_responsable,
-            'estado'          => $request->estado,
-        ]);
+            $administrador->update([
+                'nivel_acceso'    => $request->nivel_acceso,
+                'area_responsable' => $request->area_responsable,
+                'estado'          => $request->estado,
+            ]);
+        });
 
         return redirect()->route('administradores.index')->with('success', 'Administrador actualizado correctamente.');
     }

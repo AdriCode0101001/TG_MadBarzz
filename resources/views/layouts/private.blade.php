@@ -1606,6 +1606,7 @@ function mbCerrarAvisoDetalle(e) {
     if (overlay) overlay.style.display = 'none';
 }
 </script>
+@include('partials.limpiar-cache-logout')
 </body>
 
 </html>

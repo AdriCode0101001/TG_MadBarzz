@@ -7,6 +7,7 @@ use App\Models\Persona;
 use App\Models\Rol;
 use App\Models\User;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rules\Password;
@@ -68,46 +69,48 @@ public function index(Request $request)
             'foto'             => 'nullable|image|mimes:jpg,jpeg,png,webp|max:2048',
         ]);
 
-        $persona = Persona::create([
-            'nombre_completo'  => $request->nombre_completo,
-            'apellido_paterno' => $request->apellido_paterno,
-            'apellido_materno' => $request->apellido_materno,
-            'ci'               => $request->ci,
-            'telefono'         => $request->telefono,
-            'genero'           => $request->genero,
-            'fecha_nacimiento' => $request->fecha_nacimiento,
-        ]);
+        DB::transaction(function () use ($request) {
+            $persona = Persona::create([
+                'nombre_completo'  => $request->nombre_completo,
+                'apellido_paterno' => $request->apellido_paterno,
+                'apellido_materno' => $request->apellido_materno,
+                'ci'               => $request->ci,
+                'telefono'         => $request->telefono,
+                'genero'           => $request->genero,
+                'fecha_nacimiento' => $request->fecha_nacimiento,
+            ]);
 
-        $rolEnt = Rol::where('nombre', 'Entrenador')->first();
+            $rolEnt = Rol::where('nombre', 'Entrenador')->first();
 
-        $fotoPath = null;
-        if ($request->hasFile('foto')) {
-            $fotoPath = $request->file('foto')->store('fotos_perfil', 'privado');
-        }
+            $fotoPath = null;
+            if ($request->hasFile('foto')) {
+                $fotoPath = $request->file('foto')->store('fotos_perfil', 'privado');
+            }
 
-        $usuario = User::create([
-            'name'     => $request->name,
-            'email'    => $request->email,
-            'password' => Hash::make($request->password),
-            'rol_id'   => $rolEnt->id,
-            'foto'     => $fotoPath,
-            // Personal: verificado desde que se crea, no requiere confirmar correo.
-            'email_verified_at' => now(),
-        ]);
+            $usuario = User::create([
+                'name'     => $request->name,
+                'email'    => $request->email,
+                'password' => Hash::make($request->password),
+                'rol_id'   => $rolEnt->id,
+                'foto'     => $fotoPath,
+                // Personal: verificado desde que se crea, no requiere confirmar correo.
+                'email_verified_at' => now(),
+            ]);
 
-        Entrenador::create([
-            'id_persona'     => $persona->id_persona,
-            'id_usuario'     => $usuario->id,
-            // Arrays tal cual, SIN implode/json_encode: el modelo ya castea
-            // 'especialidad'/'disponibilidad' como 'array' (json_encode al
-            // guardar, json_decode al leer) — codificar acá encima produce
-            // JSON dentro de JSON, y edit()/update() vuelven a romperse al
-            // decodificar un valor que Eloquent ya decodificó solo.
-            'especialidad'   => $request->especialidad,
-            'experiencia'    => $request->experiencia,
-            'disponibilidad' => $request->disponibilidad,
-            'estado'         => $request->estado,
-        ]);
+            Entrenador::create([
+                'id_persona'     => $persona->id_persona,
+                'id_usuario'     => $usuario->id,
+                // Arrays tal cual, SIN implode/json_encode: el modelo ya castea
+                // 'especialidad'/'disponibilidad' como 'array' (json_encode al
+                // guardar, json_decode al leer) — codificar acá encima produce
+                // JSON dentro de JSON, y edit()/update() vuelven a romperse al
+                // decodificar un valor que Eloquent ya decodificó solo.
+                'especialidad'   => $request->especialidad,
+                'experiencia'    => $request->experiencia,
+                'disponibilidad' => $request->disponibilidad,
+                'estado'         => $request->estado,
+            ]);
+        });
 
         return redirect()->route('entrenadores.index')->with('success', 'Entrenador registrado correctamente.');
     }
@@ -156,37 +159,39 @@ public function index(Request $request)
             'password'         => ['nullable', 'string', Password::defaults()],
         ]);
 
-        $persona->update($request->only([
-            'nombre_completo', 'apellido_paterno', 'apellido_materno',
-            'ci', 'telefono', 'genero', 'fecha_nacimiento'
-        ]));
+        DB::transaction(function () use ($request, $entrenador, $persona, $usuario) {
+            $persona->update($request->only([
+                'nombre_completo', 'apellido_paterno', 'apellido_materno',
+                'ci', 'telefono', 'genero', 'fecha_nacimiento'
+            ]));
 
-        $usuarioData = [
-            'name'  => $request->name,
-            'email' => $request->email,
-        ];
+            $usuarioData = [
+                'name'  => $request->name,
+                'email' => $request->email,
+            ];
 
-        if ($request->filled('password')) {
-            $usuarioData['password'] = Hash::make($request->password);
-        }
-
-        if ($request->hasFile('foto')) {
-            if ($usuario->foto) {
-                Storage::disk('privado')->delete($usuario->foto);
+            if ($request->filled('password')) {
+                $usuarioData['password'] = Hash::make($request->password);
             }
-            $usuarioData['foto'] = $request->file('foto')->store('fotos_perfil', 'privado');
-        }
 
-        $usuario->update($usuarioData);
+            if ($request->hasFile('foto')) {
+                if ($usuario->foto) {
+                    Storage::disk('privado')->delete($usuario->foto);
+                }
+                $usuarioData['foto'] = $request->file('foto')->store('fotos_perfil', 'privado');
+            }
 
-        $entrenador->update([
-            // Ver el mismo comentario en store(): arrays tal cual, el cast
-            // del modelo se encarga de codificarlos.
-            'especialidad'   => $request->especialidad,
-            'experiencia'    => $request->experiencia,
-            'disponibilidad' => $request->disponibilidad,
-            'estado'         => $request->estado,
-        ]);
+            $usuario->update($usuarioData);
+
+            $entrenador->update([
+                // Ver el mismo comentario en store(): arrays tal cual, el cast
+                // del modelo se encarga de codificarlos.
+                'especialidad'   => $request->especialidad,
+                'experiencia'    => $request->experiencia,
+                'disponibilidad' => $request->disponibilidad,
+                'estado'         => $request->estado,
+            ]);
+        });
 
         return redirect()->route('entrenadores.index')->with('success', 'Entrenador actualizado correctamente.');
     }

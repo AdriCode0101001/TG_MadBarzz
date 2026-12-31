@@ -32,5 +32,6 @@
                 {{ $slot }}
             </main>
         </div>
+        @include('partials.limpiar-cache-logout')
     </body>
 </html>

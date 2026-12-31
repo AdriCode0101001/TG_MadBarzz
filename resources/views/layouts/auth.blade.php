@@ -39,5 +39,6 @@
       t.classList.toggle('fa-eye', !show); t.classList.toggle('fa-eye-slash', show);
     });
   </script>
+  @include('partials.limpiar-cache-logout')
 </body>
 </html>

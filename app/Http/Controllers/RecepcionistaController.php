@@ -7,6 +7,7 @@ use App\Models\Persona;
 use App\Models\Rol;
 use App\Models\User;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Validation\Rules\Password;
 
@@ -60,28 +61,30 @@ public function index(Request $request)
             'telefono.regex'  => 'El teléfono debe estar en formato internacional (ej. +59171234567).',
         ]);
 
-        $persona = Persona::create($request->only([
-            'nombre_completo', 'apellido_paterno', 'apellido_materno', 'ci', 'telefono', 'genero', 'fecha_nacimiento'
-        ]));
+        DB::transaction(function () use ($request) {
+            $persona = Persona::create($request->only([
+                'nombre_completo', 'apellido_paterno', 'apellido_materno', 'ci', 'telefono', 'genero', 'fecha_nacimiento'
+            ]));
 
-        $rolRecep = Rol::where('nombre', 'Recepcionista')->first();
+            $rolRecep = Rol::where('nombre', 'Recepcionista')->first();
 
-        $usuario = User::create([
-            'name'     => $request->name,
-            'email'    => $request->email,
-            'password' => Hash::make($request->password),
-            'rol_id'   => $rolRecep->id,
-            // Personal: verificado desde que se crea, no requiere confirmar correo.
-            'email_verified_at' => now(),
-        ]);
+            $usuario = User::create([
+                'name'     => $request->name,
+                'email'    => $request->email,
+                'password' => Hash::make($request->password),
+                'rol_id'   => $rolRecep->id,
+                // Personal: verificado desde que se crea, no requiere confirmar correo.
+                'email_verified_at' => now(),
+            ]);
 
-        Recepcionista::create([
-            'id_persona' => $persona->id_persona,
-            'id_usuario' => $usuario->id,
-            'turno' => $request->turno,
-            'punto_atencion' => $request->punto_atencion,
-            'estado' => $request->estado
-        ]);
+            Recepcionista::create([
+                'id_persona' => $persona->id_persona,
+                'id_usuario' => $usuario->id,
+                'turno' => $request->turno,
+                'punto_atencion' => $request->punto_atencion,
+                'estado' => $request->estado
+            ]);
+        });
 
         return redirect()->route('recepcionistas.index')->with('success', 'Recepcionista creado correctamente.');
     }
@@ -120,29 +123,28 @@ public function index(Request $request)
             'telefono.regex'  => 'El teléfono debe estar en formato internacional (ej. +59171234567).',
         ]);
 
-        // Actualiza persona
-        $recepcionista->persona->update($request->only([
-            'nombre_completo', 'apellido_paterno', 'apellido_materno', 'ci', 'telefono', 'genero', 'fecha_nacimiento'
-        ]));
+        DB::transaction(function () use ($request, $recepcionista) {
+            $recepcionista->persona->update($request->only([
+                'nombre_completo', 'apellido_paterno', 'apellido_materno', 'ci', 'telefono', 'genero', 'fecha_nacimiento'
+            ]));
 
-        // Actualiza usuario (sin cambiar contraseña si no se envía)
-        $usuarioData = [
-            'name' => $request->name,
-            'email' => $request->email,
-        ];
+            $usuarioData = [
+                'name' => $request->name,
+                'email' => $request->email,
+            ];
 
-        if ($request->filled('password')) {
-            $usuarioData['password'] = Hash::make($request->password);
-        }
+            if ($request->filled('password')) {
+                $usuarioData['password'] = Hash::make($request->password);
+            }
 
-        $recepcionista->user->update($usuarioData);
+            $recepcionista->user->update($usuarioData);
 
-        // Actualiza recepcionista
-        $recepcionista->update([
-            'turno' => $request->turno,
-            'punto_atencion' => $request->punto_atencion,
-            'estado' => $request->estado
-        ]);
+            $recepcionista->update([
+                'turno' => $request->turno,
+                'punto_atencion' => $request->punto_atencion,
+                'estado' => $request->estado
+            ]);
+        });
 
         return redirect()->route('recepcionistas.index')->with('success', 'Recepcionista actualizado correctamente.');
     }
