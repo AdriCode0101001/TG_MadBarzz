@@ -125,7 +125,7 @@ public function clientesMembresiaVencida(Request $request)
         ->with(['persona', 'membresias'])
         ->get()
         ->filter(function ($cliente) use ($mes, $anio) {
-            $ultimaMembresia = $cliente->membresias()->orderBy('fecha_fin', 'desc')->first();
+            $ultimaMembresia = $cliente->membresias->sortByDesc('pivot.fecha_fin')->first();
             if (!$ultimaMembresia) return false;
 
             $fechaFin = \Carbon\Carbon::parse($ultimaMembresia->pivot->fecha_fin);
@@ -153,7 +153,7 @@ public function exportClientesMembresiaVencidaPDF(Request $request)
         ->with(['persona', 'membresias'])
         ->get()
         ->filter(function ($cliente) use ($mes, $anio) {
-            $ultimaMembresia = $cliente->membresias()->orderBy('fecha_fin', 'desc')->first();
+            $ultimaMembresia = $cliente->membresias->sortByDesc('pivot.fecha_fin')->first();
             if (!$ultimaMembresia) return false;
 
             $fechaFin = \Carbon\Carbon::parse($ultimaMembresia->pivot->fecha_fin);

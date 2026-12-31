@@ -107,9 +107,16 @@ class Cliente extends Model
      */
     public function membresiaMasReciente(): ?MembresiaCliente
     {
+        if ($this->relationLoaded('membresiasSinFiltroSede')) {
+            return $this->membresiasSinFiltroSede
+                ->sortByDesc(fn (MembresiaCliente $m) => sprintf('%s-%010d', $m->fecha_fin, $m->id))
+                ->first();
+        }
+
         return MembresiaCliente::withoutGlobalScope(SedeScope::class)
             ->where('id_cliente', $this->id_cliente)
             ->orderByDesc('fecha_fin')
+            ->orderByDesc('id')
             ->first();
     }
 
@@ -165,6 +172,21 @@ class Cliente extends Model
         return $this->hasOne(MembresiaCliente::class, 'id_cliente')->latest('fecha_fin');
     }
 
+    /**
+     * Membresías del cliente sin SedeScope: la vigencia es del cliente
+     * aunque el cobro se haya registrado en otra sede.
+     */
+    public function membresiasSinFiltroSede()
+    {
+        return $this->hasMany(MembresiaCliente::class, 'id_cliente')
+            ->withoutGlobalScope(SedeScope::class);
+    }
+
+    public function ventanasEnrolamiento()
+    {
+        return $this->hasMany(VentanaEnrolamiento::class, 'id_cliente');
+    }
+
     public function membresiasClientes()
     {
         return $this->hasMany(MembresiaCliente::class, 'id_cliente', 'id_cliente');
@@ -173,6 +195,13 @@ class Cliente extends Model
     /** La autorización de enrolamiento abierta y vigente, si la hay. */
     public function ventanaEnrolamiento(): ?VentanaEnrolamiento
     {
+        if ($this->relationLoaded('ventanasEnrolamiento')) {
+            return $this->ventanasEnrolamiento
+                ->filter(fn (VentanaEnrolamiento $v) => $v->cerrada_en === null && $v->expira_en?->isFuture())
+                ->sortByDesc('expira_en')
+                ->first();
+        }
+
         return VentanaEnrolamiento::vigentes()->where('id_cliente', $this->id_cliente)->latest('expira_en')->first();
     }
 

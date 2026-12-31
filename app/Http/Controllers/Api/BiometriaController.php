@@ -47,6 +47,8 @@ class BiometriaController extends Controller
             ->with([
                 'persona:id_persona,nombre_completo,apellido_paterno,apellido_materno',
                 'huellas:id,id_cliente,dedo',
+                'membresiasSinFiltroSede' => fn ($q) => $q->orderByDesc('fecha_fin')->orderByDesc('id'),
+                'ventanasEnrolamiento' => fn ($q) => $q->vigentes()->orderByDesc('expira_en'),
             ])
             ->get(['id_cliente', 'id_persona'])
             ->map(fn ($c) => [

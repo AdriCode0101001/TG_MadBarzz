@@ -3,6 +3,7 @@
 namespace App\Filament\Widgets;
 
 use App\Filament\Concerns\FiltraPorSede;
+use App\Models\Pago;
 use Filament\Support\RawJs;
 use Filament\Widgets\ChartWidget;
 use Illuminate\Support\Facades\DB;
@@ -21,7 +22,7 @@ class IngresosPorTipoMembresiaChart extends ChartWidget
     protected function getData(): array
     {
         $filas = $this->filtrarPorSede(
-                DB::table('pagos')
+                Pago::query()
                     ->leftJoin('membresias', 'membresias.id_membresia', '=', 'pagos.id_membresia'),
                 'pagos.id_sede'
             )

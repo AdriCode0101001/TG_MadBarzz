@@ -4,6 +4,7 @@ namespace App\Filament\Widgets;
 
 use App\Filament\Concerns\FiltraPorSede;
 use App\Models\Cliente;
+use App\Models\Pago;
 use Filament\Widgets\StatsOverviewWidget;
 use Filament\Widgets\StatsOverviewWidget\Stat;
 use Illuminate\Support\Facades\DB;
@@ -26,18 +27,20 @@ class EstadisticasGenerales extends StatsOverviewWidget
         // Cliente::tieneMembresiaVigente(), no el campo estado. Eloquent
         // (no DB::table) para reutilizar exactamente ese método, y porque
         // así también excluye clientes con soft-delete automáticamente.
-        $clientes  = $this->filtrarPorSede(Cliente::query(), 'id_sede')->get();
+        $clientes  = $this->filtrarPorSede(Cliente::query(), 'id_sede')
+            ->with(['membresiasSinFiltroSede' => fn ($q) => $q->orderByDesc('fecha_fin')->orderByDesc('id')])
+            ->get();
         $total     = $clientes->count();
         $activos   = $clientes->filter(fn (Cliente $c) => $c->tieneMembresiaVigente())->count();
         $inactivos = $total - $activos;
         $pct       = $total > 0 ? round($activos * 100 / $total) : 0;
 
         // ── Ingresos del mes vs mes anterior ──
-        $ingresosMes = (float) $this->filtrarPorSede(DB::table('pagos'))
+        $ingresosMes = (float) $this->filtrarPorSede(Pago::query())
             ->whereBetween('fecha_pago', [now()->startOfMonth(), now()->endOfMonth()])
             ->sum('monto');
 
-        $ingresosMesAnterior = (float) $this->filtrarPorSede(DB::table('pagos'))
+        $ingresosMesAnterior = (float) $this->filtrarPorSede(Pago::query())
             ->whereBetween('fecha_pago', [
                 now()->subMonthNoOverflow()->startOfMonth(),
                 now()->subMonthNoOverflow()->endOfMonth(),
@@ -60,7 +63,7 @@ class EstadisticasGenerales extends StatsOverviewWidget
         }
 
         // ── Caja de hoy ──
-        $cajaHoy = (float) $this->filtrarPorSede(DB::table('pagos'))
+        $cajaHoy = (float) $this->filtrarPorSede(Pago::query())
             ->whereDate('fecha_pago', now()->toDateString())
             ->sum('monto');
 
