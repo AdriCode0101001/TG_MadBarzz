@@ -4,8 +4,22 @@
 # apuntar el DocumentRoot a public/.
 Options -Indexes
 
+# Aunque falle el rewrite, estos archivos de la raíz no se sirven.
+<FilesMatch "(?i)^(\.|.*\.(sql|md|env|log)|composer\.(json|lock)|package(-lock)?\.json|artisan|generate_vapid\.php|phpunit\.xml|vite\.config\.js|tailwind\.config\.js|postcss\.config\.js)$">
+    Require all denied
+</FilesMatch>
+
 <IfModule mod_rewrite.c>
     RewriteEngine On
+
+    # Dotfiles (.env, .git, .htaccess, etc.)
+    RewriteRule (^|/)\. - [F,L]
+
+    # Archivos sensibles de la raíz, por si el rewrite a public/ no llega a aplicar.
+    RewriteRule (?i)\.(sql|md|env|log)$ - [F,L]
+    RewriteRule (?i)^(composer\.(json|lock)|package(-lock)?\.json|artisan|generate_vapid\.php|phpunit\.xml)$ - [F,L]
+
+    # El resto se atiende desde public/ (front controller de Laravel).
     RewriteRule ^(.*)$ public/$1 [L]
 </IfModule>
 

@@ -17,6 +17,12 @@ pero aplicable a cualquier VPS). Marcá cada paso a medida que lo completás.
 - [ ] Node.js + npm (solo para compilar los assets; puede hacerse en CI y
       subir el build en vez de instalar Node en el servidor).
 - [ ] Servidor web (Nginx o Apache) apuntando a `public/` como document root.
+      **Nunca** dejes el DocumentRoot en la raíz del proyecto (XAMPP `htdocs`,
+      `/var/www/madbarzz`, etc.): ahí viven `.env`, volcados SQL, `artisan` y
+      el código. El `.htaccess` de la raíz redirige a `public/` y niega
+      dotfiles, `*.sql`, `*.md` y archivos de Composer/npm, pero eso es solo
+      una red de seguridad si Apache tiene `AllowOverride`. En producción el
+      docroot **debe** ser `public/`.
 - [ ] `unzip` disponible (lo usa `spatie/laravel-backup` al listar/verificar).
 
 ## 2. Obtener el código y las dependencias
@@ -48,8 +54,9 @@ pero aplicable a cualquier VPS). Marcá cada paso a medida que lo completás.
   - `MAIL_MAILER` y credenciales reales (no `log`) — necesario para
     verificación de email y avisos
   - `VAPID_PUBLIC_KEY` / `VAPID_PRIVATE_KEY` — generar con
-    `\Minishlink\WebPush\VAPID::createVapidKeys()` (ver comentario en
-    `.env.example`)
+    `php artisan vapid:generar` (ver comentario en `.env.example`)
+  - `TURNSTILE_SITE_KEY` y `TURNSTILE_SECRET_KEY` — sin ellas el login queda
+    bloqueado (el formulario exige el CAPTCHA de Cloudflare Turnstile)
   - `TELEGRAM_BOT_TOKEN` si se usa el canal de Telegram
   - `NOTIF_CANALES` — canales de notificación activos (`email`, `telegram`,
     `whatsapp`, `push`)
@@ -61,9 +68,10 @@ pero aplicable a cualquier VPS). Marcá cada paso a medida que lo completás.
     `B2_REGION`, `B2_BUCKET`, `B2_ENDPOINT` (ver
     [RESTAURACION.md](RESTAURACION.md) § "Configurar Backblaze B2") y
     `BACKUP_MAIL_TO` con el email que debe recibir alertas de backup fallido
-  - **`BACKUP_ARCHIVE_PASSWORD` — OBLIGATORIA antes de activar los backups a
-    la nube.** El dump incluye datos personales y huellas dactilares; sin
-    esta variable, el ZIP sube a Backblaze B2 sin cifrar. Pasos:
+  - **`BACKUP_ARCHIVE_PASSWORD` — OBLIGATORIA.** El dump incluye datos
+    personales y huellas dactilares. Sin esta variable, `php artisan backup:run`
+    **se niega a ejecutarse** (no genera un ZIP en claro, ni local ni hacia
+    Backblaze B2). Pasos:
     1. Generar una contraseña fuerte (gestor de contraseñas o
        `openssl rand -base64 32`).
     2. Ponerla en `BACKUP_ARCHIVE_PASSWORD` en el `.env` del servidor.
@@ -71,9 +79,10 @@ pero aplicable a cualquier VPS). Marcá cada paso a medida que lo completás.
        contraseñas del dueño, papel en un lugar seguro, o drive privado) — si
        se pierde, ningún backup existente se puede volver a abrir, no hay
        forma de recuperarlos.
-    4. El cifrado lo activa automáticamente `spatie/laravel-backup` en cuanto
-       la variable tiene un valor (ver `'password' => env('BACKUP_ARCHIVE_PASSWORD')`
-       en `config/backup.php`) — no hace falta ningún otro cambio de código.
+    4. El cifrado lo activa `spatie/laravel-backup` cuando la variable tiene
+       un valor (`'password' => env('BACKUP_ARCHIVE_PASSWORD')` en
+       `config/backup.php`). Además, `App\Support\RespaldoCifrado` aborta
+       `backup:run` si la variable está vacía.
 
 ### Secretos críticos que el dueño debe custodiar
 

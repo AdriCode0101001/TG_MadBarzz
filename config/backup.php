@@ -57,6 +57,8 @@ return [
             'disks' => array_filter([
                 'backup_local',
                 // Nunca se sube a la nube un respaldo SIN cifrar.
+                // Además, backup:run se niega a ejecutarse si falta la contraseña
+                // (ver App\Support\RespaldoCifrado).
                 env('B2_BUCKET') && env('BACKUP_ARCHIVE_PASSWORD') ? 'b2' : null,
             ]),
         ],

@@ -2,14 +2,16 @@
 
 namespace App\Providers;
 
+use App\Listeners\ExigirCifradoDeRespaldo;
 use App\Listeners\RegistrarEventosDeSeguridad;
-use App\Models\Administrador;
 use App\Notifications\Channels\WebPushChannel;
 use App\Services\WhatsappService;
 use App\View\Composers\AvisosClienteComposer;
+use App\View\Composers\SuperadminFooterComposer;
 use Illuminate\Auth\Events\Failed;
 use Illuminate\Auth\Events\Login;
 use Illuminate\Auth\Events\PasswordReset;
+use Illuminate\Console\Events\CommandStarting;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\URL;
 use Illuminate\Support\ServiceProvider;
@@ -33,6 +35,7 @@ class AppServiceProvider extends ServiceProvider
         Event::listen(Login::class, [$seguridad, 'entrada']);
         Event::listen(Failed::class, [$seguridad, 'fallo']);
         Event::listen(PasswordReset::class, [$seguridad, 'restablecimiento']);
+        Event::listen(CommandStarting::class, ExigirCifradoDeRespaldo::class);
 
         // Forzar HTTPS y el dominio de APP_URL en producción (usa config(), no
         // env()). Sin forzar el host, una cabecera Host falsa podría apuntar
@@ -53,13 +56,8 @@ class AppServiceProvider extends ServiceProvider
         // un hash). OJO: sin salida a internet la regla deja pasar.
         Password::defaults(fn () => Password::min(8)->letters()->numbers()->uncompromised());
 
-        // Un único view composer que comparte el superadmin a todas las vistas
-        view()->composer('*', function ($view) {
-            $superadmin = Administrador::with(['persona', 'user'])
-                ->where('nivel_acceso', 'superadmin')
-                ->first();
-            $view->with('superadmin', $superadmin);
-        });
+        // El footer público es la única vista que usa $superadmin.
+        view()->composer('partials.gymon-footer', SuperadminFooterComposer::class);
 
         // Campanita de Avisos (Etapa 2): solo corre para layouts/private.blade.php
         // (no '*'), y adentro se corta de una si el rol no es Cliente — cero

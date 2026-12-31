@@ -26,6 +26,9 @@ Cada archivo tiene el formato `YYYY-MM-DD-HH-MM-SS.zip` (hora UTC). En producci√
 php artisan backup:run --disable-notifications
 ```
 
+`backup:run` exige `BACKUP_ARCHIVE_PASSWORD` en el `.env`. Si falta, el
+comando falla a prop√≥sito: el ZIP no se genera sin cifrar.
+
 **Listar backups disponibles:**
 ```bash
 php artisan backup:list

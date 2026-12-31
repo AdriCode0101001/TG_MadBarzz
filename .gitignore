@@ -25,6 +25,7 @@ npm-debug.log
 Thumbs.db
 yarn-error.log
 /*.sql
+/generate_vapid.php
 /docs/manual/
 .claude/settings.local.json
 
