@@ -25,9 +25,9 @@ class TelegramChannel implements CanalNotificacion
         }
 
         try {
-            $response = Http::post("https://api.telegram.org/bot{$token}/sendMessage", [
+            $response = Http::timeout(10)->post("https://api.telegram.org/bot{$token}/sendMessage", [
                 'chat_id'    => $destino,
-                'text'       => $mensaje,
+                'text'       => e($mensaje),
                 'parse_mode' => 'HTML',
             ]);
 

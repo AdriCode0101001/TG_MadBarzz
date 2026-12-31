@@ -21,7 +21,7 @@ public function index(Request $request)
     $entrenadores = Entrenador::with(['persona', 'user'])
         ->when($buscar, function($query, $buscar) {
             $query->whereHas('persona', function($q) use ($buscar) {
-                $q->whereRaw("CONCAT(nombre_completo, ' ', apellido_paterno, ' ', apellido_materno) LIKE ?", ["%{$buscar}%"])
+                $q->whereRaw("CONCAT_WS(' ', nombre_completo, apellido_paterno, apellido_materno) LIKE ?", ["%{$buscar}%"])
                   ->orWhere('ci', 'LIKE', "%{$buscar}%");
             })
             ->orWhereHas('user', function($q) use ($buscar) {
@@ -44,10 +44,10 @@ public function index(Request $request)
     {
         $request->validate([
             // Persona
-            'nombre_completo'  => 'required|string|max:255',
-            'apellido_paterno' => 'required|string|max:255',
-            'apellido_materno' => 'required|string|max:255',
-            'ci'               => 'required|unique:personas,ci',
+            'nombre_completo'  => 'required|string|max:100',
+            'apellido_paterno' => 'required|string|max:50',
+            'apellido_materno' => 'required|string|max:50',
+            'ci'               => 'required|string|max:20|unique:personas,ci',
             'telefono'         => 'required|regex:/^\+\d{7,15}$/|unique:personas,telefono',
             'genero'           => 'required|in:masculino,femenino,otro',
             'fecha_nacimiento' => 'required|date',
@@ -135,10 +135,10 @@ public function index(Request $request)
         $usuario = $entrenador->user;
 
         $request->validate([
-            'nombre_completo'  => 'required|string|max:255',
-            'apellido_paterno' => 'required|string|max:255',
-            'apellido_materno' => 'required|string|max:255',
-            'ci'               => 'required|unique:personas,ci,' . $persona->id_persona . ',id_persona',
+            'nombre_completo'  => 'required|string|max:100',
+            'apellido_paterno' => 'required|string|max:50',
+            'apellido_materno' => 'required|string|max:50',
+            'ci'               => 'required|string|max:20|unique:personas,ci,' . $persona->id_persona . ',id_persona',
             'telefono'         => 'required|regex:/^\+\d{7,15}$/|unique:personas,telefono,' . $persona->id_persona . ',id_persona',
             'genero'           => 'required|in:masculino,femenino,otro',
             'fecha_nacimiento' => 'required|date',
@@ -205,6 +205,8 @@ public function index(Request $request)
      */
     public function fotoPublica(Entrenador $entrenador)
     {
+        abort_unless($entrenador->estado === 'activo', 404);
+
         $foto = $entrenador->user?->foto;
 
         abort_unless($foto && Storage::disk('privado')->exists($foto), 404);

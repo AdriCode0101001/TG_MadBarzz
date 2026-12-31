@@ -19,11 +19,11 @@ class AsistenciasPorDiaChart extends ChartWidget
     {
         $desde = now()->subDays(29)->startOfDay();
 
-        // Agrupación en PHP para no depender de funciones de fecha del motor de BD
         $porDia = $this->filtrarPorSede(DB::table('asistencias'))
             ->where('fecha_hora_entrada', '>=', $desde->toDateTimeString())
-            ->pluck('fecha_hora_entrada')
-            ->countBy(fn ($fh) => Carbon::parse($fh)->toDateString());
+            ->selectRaw('DATE(fecha_hora_entrada) as dia, COUNT(*) as total')
+            ->groupBy('dia')
+            ->pluck('total', 'dia');
 
         $labels = [];
         $datos  = [];

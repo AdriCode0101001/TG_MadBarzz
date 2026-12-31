@@ -20,7 +20,7 @@ public function index(Request $request)
     $administradores = Administrador::with(['persona', 'user'])
         ->when($buscar, function($query, $buscar) {
             $query->whereHas('persona', function($q) use ($buscar) {
-                $q->whereRaw("CONCAT(nombre_completo, ' ', apellido_paterno, ' ', apellido_materno) LIKE ?", ["%{$buscar}%"])
+                $q->whereRaw("CONCAT_WS(' ', nombre_completo, apellido_paterno, apellido_materno) LIKE ?", ["%{$buscar}%"])
                   ->orWhere('ci', 'LIKE', "%{$buscar}%");
             })
             ->orWhereHas('user', function($q) use ($buscar) {
@@ -44,9 +44,9 @@ public function index(Request $request)
     {
         $request->validate([
             // Validación persona
-            'nombre_completo'  => 'required|string|max:255',
-            'apellido_paterno' => 'required|string|max:255',
-            'apellido_materno' => 'required|string|max:255',
+            'nombre_completo'  => 'required|string|max:100',
+            'apellido_paterno' => 'required|string|max:50',
+            'apellido_materno' => 'required|string|max:50',
             'ci'               => 'required|string|max:20|unique:personas,ci',
             'telefono'         => 'nullable|regex:/^\+\d{7,15}$/|unique:personas,telefono',
             'genero'           => 'required|in:masculino,femenino,otro',
@@ -103,9 +103,9 @@ public function index(Request $request)
         $administrador = Administrador::with(['persona', 'user'])->findOrFail($id);
 
         $request->validate([
-            'nombre_completo'  => 'required|string|max:255',
-            'apellido_paterno' => 'required|string|max:255',
-            'apellido_materno' => 'required|string|max:255',
+            'nombre_completo'  => 'required|string|max:100',
+            'apellido_paterno' => 'required|string|max:50',
+            'apellido_materno' => 'required|string|max:50',
             'ci'               => 'required|string|max:20|unique:personas,ci,' . $administrador->persona->id_persona . ',id_persona',
             'telefono'         => 'nullable|regex:/^\+\d{7,15}$/|unique:personas,telefono,' . $administrador->persona->id_persona . ',id_persona',
             'genero'           => 'required|in:masculino,femenino,otro',

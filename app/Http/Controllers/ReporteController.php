@@ -15,8 +15,7 @@ class ReporteController extends Controller
     // =============================
 public function clientesEstado(Request $request)
 {
-    // Obtener el valor del filtro (por defecto 'todos')
-    $filtro = $request->get('filtro', 'todos');
+    $filtro = $this->filtroEstado($request);
 
     // Consulta base con relación persona
     $query = Cliente::with('persona');
@@ -37,8 +36,7 @@ public function clientesEstado(Request $request)
 
 public function exportClientesEstadoPDF(Request $request)
 {
-    // Tomar el mismo filtro usado en la vista
-    $filtro = $request->get('filtro', 'todos');
+    $filtro = $this->filtroEstado($request);
 
     $query = Cliente::with('persona');
 
@@ -67,8 +65,7 @@ public function exportClientesEstadoPDF(Request $request)
     {
         Carbon::setLocale('es');
 
-        $mes = $request->input('mes', Carbon::now()->month);
-        $anio = $request->input('anio', Carbon::now()->year);
+        [$mes, $anio] = $this->mesAnio($request);
 
         $clientes = Cliente::with('persona')
             ->whereYear('created_at', $anio)
@@ -96,8 +93,7 @@ public function exportClientesEstadoPDF(Request $request)
     {
         Carbon::setLocale('es');
 
-        $mes = $request->input('mes', Carbon::now()->month);
-        $anio = $request->input('anio', Carbon::now()->year);
+        [$mes, $anio] = $this->mesAnio($request);
 
         $clientes = Cliente::with('persona')
             ->whereYear('created_at', $anio)
@@ -117,8 +113,7 @@ public function clientesMembresiaVencida(Request $request)
 {
     // Mes/año actuales por defecto: el filtro llega precargado con el
     // período en curso, sin que el usuario tenga que elegirlo a mano.
-    $mes = $request->input('mes', Carbon::now()->month);
-    $anio = $request->input('anio', Carbon::now()->year);
+    [$mes, $anio] = $this->mesAnio($request);
 
     // Traer solo clientes que tienen al menos una membresía
     $clientes = Cliente::whereHas('membresias')
@@ -146,8 +141,7 @@ public function clientesMembresiaVencida(Request $request)
 public function exportClientesMembresiaVencidaPDF(Request $request)
 {
     // Mismo default que la pantalla: mes/año actuales si no se especifican.
-    $mes = $request->input('mes', Carbon::now()->month);
-    $anio = $request->input('anio', Carbon::now()->year);
+    [$mes, $anio] = $this->mesAnio($request);
 
     $clientes = Cliente::whereHas('membresias')
         ->with(['persona', 'membresias'])
@@ -180,8 +174,7 @@ public function exportClientesMembresiaVencidaPDF(Request $request)
 public function pagosPorMes()
 {
     // Obtener mes y año de la solicitud, si no vienen, usar el mes y año actual
-    $mes = request('mes', Carbon::now()->month);
-    $anio = request('anio', Carbon::now()->year);
+    [$mes, $anio] = $this->mesAnio(request());
 
     $pagos = Pago::with(['cliente.persona'])
         ->when($anio, function($query, $anio) {
@@ -200,8 +193,7 @@ public function pagosPorMes()
 
 public function exportPagosPorMesPDF()
 {
-    $mes = request('mes', Carbon::now()->month);
-    $anio = request('anio', Carbon::now()->year);
+    [$mes, $anio] = $this->mesAnio(request());
 
     $pagos = Pago::with(['cliente.persona'])
         ->when($anio, function ($query, $anio) {
@@ -220,5 +212,29 @@ public function exportPagosPorMesPDF()
     // ✅ El nombre del archivo incluirá el mes y año
     return $pdf->download("pagos_por_mes_{$mes}_{$anio}.pdf");
 }
+
+    private function filtroEstado(Request $request): string
+    {
+        $filtro = $request->get('filtro', 'todos');
+
+        return in_array($filtro, ['todos', 'activos', 'inactivos'], true) ? $filtro : 'todos';
+    }
+
+    /** @return array{0:int,1:int} */
+    private function mesAnio(Request $request): array
+    {
+        $mes = (int) $request->input('mes', Carbon::now()->month);
+        $anio = (int) $request->input('anio', Carbon::now()->year);
+
+        if ($mes < 1 || $mes > 12) {
+            $mes = (int) Carbon::now()->month;
+        }
+
+        if ($anio < 2000 || $anio > 2100) {
+            $anio = (int) Carbon::now()->year;
+        }
+
+        return [$mes, $anio];
+    }
 
 }

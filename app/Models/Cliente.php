@@ -164,6 +164,7 @@ class Cliente extends Model
     public function membresias()
     {
         return $this->belongsToMany(Membresia::class, 'membresia_cliente', 'id_cliente', 'id_membresia')
+            ->wherePivotNull('deleted_at')
             ->withPivot('fecha_inicio', 'fecha_fin', 'estado', 'precio_final', 'descuento', 'nombre_descuento', 'saldo_pendiente', 'fecha_limite_saldo');
     }
 

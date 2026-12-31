@@ -19,7 +19,7 @@ return [
      |   NOTIF_CANALES=email,telegram,push
      */
     'canales' => array_values(array_filter(
-        explode(',', env('NOTIF_CANALES', 'email'))
+        array_map('trim', explode(',', (string) env('NOTIF_CANALES', 'email')))
     )),
 
 ];

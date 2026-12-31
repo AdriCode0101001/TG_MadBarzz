@@ -77,6 +77,9 @@
                 </tbody>
             </table>
         </div>
+        @if ($notificaciones->hasPages())
+            <div class="card-footer">{{ $notificaciones->links() }}</div>
+        @endif
     </div>
 </div>
 

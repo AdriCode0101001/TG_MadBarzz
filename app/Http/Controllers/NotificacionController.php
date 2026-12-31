@@ -13,7 +13,14 @@ class NotificacionController extends Controller
 
     public function index()
     {
-        $notificaciones = Notificacion::with('cliente.persona')->orderBy('created_at', 'desc')->get();
+        $notificaciones = Notificacion::with('cliente.persona')
+            ->when(
+                auth()->user() && ! auth()->user()->hasRole('Administrador') && auth()->user()->id_sede,
+                fn ($q) => $q->whereHas('cliente', fn ($c) => $c->where('id_sede', auth()->user()->id_sede))
+            )
+            ->orderBy('created_at', 'desc')
+            ->paginate(20);
+
         return view('notificaciones.index', compact('notificaciones'));
     }
 

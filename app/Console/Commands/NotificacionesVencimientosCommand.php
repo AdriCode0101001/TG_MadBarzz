@@ -24,7 +24,16 @@ class NotificacionesVencimientosCommand extends Command
 
         $membresias = MembresiaCliente::with('cliente.persona', 'cliente.user')
             ->whereDate('fecha_fin', $fechaObjetivo)
+            ->where('estado', MembresiaCliente::ESTADO_ACTIVA)
             ->whereHas('cliente', fn ($q) => $q->where('estado', 'activo'))
+            // Si ya renovó por adelantado, la membresía que vence no es la vigente.
+            ->whereNotExists(function ($q) {
+                $q->selectRaw('1')
+                    ->from('membresia_cliente as mc2')
+                    ->whereColumn('mc2.id_cliente', 'membresia_cliente.id_cliente')
+                    ->whereColumn('mc2.fecha_fin', '>', 'membresia_cliente.fecha_fin')
+                    ->whereNull('mc2.deleted_at');
+            })
             ->get();
 
         if ($membresias->isEmpty()) {

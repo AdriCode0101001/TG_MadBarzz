@@ -18,10 +18,16 @@ class HorasPicoChart extends ChartWidget
     {
         $desde = now()->subDays(29)->startOfDay();
 
+        $driver = DB::connection()->getDriverName();
+        $horaSql = $driver === 'sqlite'
+            ? "CAST(strftime('%H', fecha_hora_entrada) AS INTEGER)"
+            : 'HOUR(fecha_hora_entrada)';
+
         $porHora = $this->filtrarPorSede(DB::table('asistencias'))
             ->where('fecha_hora_entrada', '>=', $desde->toDateTimeString())
-            ->pluck('fecha_hora_entrada')
-            ->countBy(fn ($fh) => (int) Carbon::parse($fh)->format('G'));
+            ->selectRaw("{$horaSql} as hora, COUNT(*) as total")
+            ->groupBy('hora')
+            ->pluck('total', 'hora');
 
         $labels = [];
         $datos  = [];

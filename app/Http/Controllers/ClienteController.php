@@ -34,7 +34,7 @@ class ClienteController extends Controller
             ->withCount('huellas')
             ->when($buscar, function ($query, $buscar) {
                 $query->whereHas('persona', function ($q) use ($buscar) {
-                    $q->whereRaw("CONCAT(nombre_completo, ' ', apellido_paterno, ' ', apellido_materno) LIKE ?", ["%{$buscar}%"])
+                    $q->whereRaw("CONCAT_WS(' ', nombre_completo, apellido_paterno, apellido_materno) LIKE ?", ["%{$buscar}%"])
                         ->orWhere('ci', 'LIKE', "%{$buscar}%");
                 })->orWhereHas('user', function ($q) use ($buscar) {
                     $q->where('email', 'LIKE', "%{$buscar}%");
@@ -64,10 +64,10 @@ class ClienteController extends Controller
         // middleware NormalizarTelefono (arma codigo+numero en el servidor).
         $request->validate([
             // Persona
-            'nombre_completo' => 'required|string|max:255',
-            'apellido_paterno' => 'required|string|max:255',
-            'apellido_materno' => 'required|string|max:255',
-            'ci' => 'required|unique:personas,ci',
+            'nombre_completo' => 'required|string|max:100',
+            'apellido_paterno' => 'required|string|max:50',
+            'apellido_materno' => 'required|string|max:50',
+            'ci' => 'required|string|max:20|unique:personas,ci',
             'telefono' => 'required|regex:/^\+\d{7,15}$/|unique:personas,telefono',
             'genero' => 'required|in:masculino,femenino,otro',
             'fecha_nacimiento' => 'required|date',
@@ -171,10 +171,10 @@ class ClienteController extends Controller
         }
 
         $request->validate([
-            'nombre_completo' => 'required|string|max:255',
-            'apellido_paterno' => 'required|string|max:255',
-            'apellido_materno' => 'required|string|max:255',
-            'ci' => 'required|unique:personas,ci,'.$persona->id_persona.',id_persona',
+            'nombre_completo' => 'required|string|max:100',
+            'apellido_paterno' => 'required|string|max:50',
+            'apellido_materno' => 'required|string|max:50',
+            'ci' => 'required|string|max:20|unique:personas,ci,'.$persona->id_persona.',id_persona',
             'telefono' => 'required|regex:/^\+\d{7,15}$/|unique:personas,telefono,'.$persona->id_persona.',id_persona',
             'genero' => 'required|in:masculino,femenino,otro',
             'fecha_nacimiento' => 'required|date',

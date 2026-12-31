@@ -29,14 +29,17 @@ class WhatsAppCloudChannel implements CanalNotificacion
             return false;
         }
 
-        // Normalizar número: solo dígitos, con código país Bolivia (591) si falta
+        // Normalizar número: solo dígitos. Si ya trae código de país (+54, +51,
+        // 591...) se respeta. Solo se antepone 591 a un celular local de 8 dígitos.
+        $teniaPrefijo = str_starts_with(trim($destino), '+');
         $numero = preg_replace('/\D/', '', $destino);
-        if (!str_starts_with($numero, '591')) {
-            $numero = '591' . $numero;
+        if (! $teniaPrefijo && strlen($numero) === 8) {
+            $numero = '591'.$numero;
         }
 
         try {
             $response = Http::withToken($token)
+                ->timeout(10)
                 ->post("https://graph.facebook.com/v20.0/{$phoneId}/messages", [
                     'messaging_product' => 'whatsapp',
                     'to'                => $numero,

@@ -53,7 +53,7 @@ public function index(Request $request)
         $this->authorize('create', User::class);
 
         $request->validate([
-            'name'     => 'required|string|max:100',
+            'name'     => 'required|string|max:100|unique:users,name',
             'email'    => 'required|email|unique:users,email',
             'password' => ['required', 'string', 'confirmed', Password::defaults()],
             'rol_id'   => 'required|exists:roles,id',
@@ -87,9 +87,7 @@ public function index(Request $request)
     {
         $usuario = User::findOrFail($id);  // Esto lanza 404 si no existe
         $this->authorize('update', $usuario);
-        $roles = Rol::all();
-
-        return view('users.edit', compact('usuario', 'roles'));
+        return view('users.edit', compact('usuario'));
     }
 
 

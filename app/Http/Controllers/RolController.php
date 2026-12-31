@@ -31,7 +31,7 @@ class RolController extends Controller
     public function store(Request $request)
     {
         $request->validate([
-            'nombre' => 'required|string|max:100',
+            'nombre' => 'required|string|max:100|unique:roles,nombre',
         ]);
 
         Rol::create($request->only('nombre'));
@@ -62,11 +62,16 @@ class RolController extends Controller
      */
     public function update(Request $request, string $id)
     {
+        $rol = Rol::findOrFail($id);
+
+        if ($this->esRolDelSistema($rol)) {
+            return back()->with('error', 'Los roles del sistema no se pueden renombrar.');
+        }
+
         $request->validate([
-            'nombre' => 'required|string|max:100',
+            'nombre' => 'required|string|max:100|unique:roles,nombre,'.$rol->id,
         ]);
 
-        $rol = Rol::findOrFail($id);
         $rol->update($request->only('nombre'));
 
         return redirect()->route('roles.index')->with('success', 'Rol actualizado exitosamente');
@@ -78,9 +83,19 @@ class RolController extends Controller
 public function destroy(string $id)
 {
     $rol = Rol::findOrFail($id);
+
+    if ($this->esRolDelSistema($rol)) {
+        return back()->with('error', 'Los roles del sistema no se pueden eliminar.');
+    }
+
     $rol->delete(); // Soft delete (marca fecha en deleted_at)
 
     return redirect()->route('roles.index')->with('success', 'Rol eliminado exitosamente.');
 }
+
+    private function esRolDelSistema(Rol $rol): bool
+    {
+        return in_array($rol->nombre, ['Administrador', 'Recepcionista', 'Entrenador', 'Cliente'], true);
+    }
 
 }

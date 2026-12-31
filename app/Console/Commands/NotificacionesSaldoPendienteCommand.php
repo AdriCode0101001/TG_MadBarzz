@@ -40,6 +40,7 @@ class NotificacionesSaldoPendienteCommand extends Command
 
         $membresias = MembresiaCliente::with('cliente.persona', 'cliente.user')
             ->where('saldo_pendiente', '>', 0)
+            ->where('estado', MembresiaCliente::ESTADO_ACTIVA)
             ->whereDate('fecha_limite_saldo', $fechaObjetivo)
             ->whereHas('cliente', fn ($q) => $q->where('estado', 'activo'))
             ->get();

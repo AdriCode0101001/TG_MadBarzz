@@ -71,6 +71,7 @@ class EstadisticasGenerales extends StatsOverviewWidget
         $porVencer = $this->filtrarPorSede(
                 DB::table('membresia_cliente')->whereNull('deleted_at')
             )
+            ->where('estado', 'activa')
             ->whereBetween('fecha_fin', [now()->toDateString(), now()->addDays(7)->toDateString()])
             ->whereNotExists(function ($q) {
                 $q->select(DB::raw(1))

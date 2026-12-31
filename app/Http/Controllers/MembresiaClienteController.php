@@ -23,7 +23,7 @@ class MembresiaClienteController extends Controller
         $membresiasClientes = MembresiaCliente::with(['cliente.persona', 'membresia'])
             ->when($buscar, function ($query, $buscar) {
                 $query->whereHas('cliente.persona', function ($q) use ($buscar) {
-                    $q->whereRaw("CONCAT(nombre_completo, ' ', apellido_paterno, ' ', apellido_materno) LIKE ?", ["%{$buscar}%"])
+                    $q->whereRaw("CONCAT_WS(' ', nombre_completo, apellido_paterno, apellido_materno) LIKE ?", ["%{$buscar}%"])
                       ->orWhere('ci', 'LIKE', "%{$buscar}%");
                 })
                 ->orWhereHas('membresia', function ($q) use ($buscar) {

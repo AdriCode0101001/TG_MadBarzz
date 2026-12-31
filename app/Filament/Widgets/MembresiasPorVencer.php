@@ -25,6 +25,7 @@ class MembresiasPorVencer extends TableWidget
                 $this->filtrarPorSede(
                     MembresiaCliente::query()
                         ->with(['cliente.persona', 'membresia', 'sede'])
+                        ->where('estado', MembresiaCliente::ESTADO_ACTIVA)
                         ->whereBetween('fecha_fin', [now()->toDateString(), now()->addDays(7)->toDateString()])
                         // sin renovación posterior ya registrada
                         ->whereNotExists(function ($q) {

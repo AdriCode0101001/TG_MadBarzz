@@ -17,7 +17,7 @@ public function index(Request $request)
         ->when($buscar, function($query, $buscar) {
             $query->where(function($q) use ($buscar) {
                 // Buscar por nombre completo
-                $q->whereRaw("CONCAT(nombre_completo, ' ', apellido_paterno, ' ', apellido_materno) LIKE ?", ["%{$buscar}%"])
+                $q->whereRaw("CONCAT_WS(' ', nombre_completo, apellido_paterno, apellido_materno) LIKE ?", ["%{$buscar}%"])
                   // O por CI
                   ->orWhere('ci', 'LIKE', "%{$buscar}%");
             });
@@ -37,10 +37,10 @@ public function index(Request $request)
     public function store(Request $request)
     {
         $request->validate([
-            'nombre_completo' => 'required',
-            'apellido_paterno' => 'required',
-            'apellido_materno' => 'required',
-            'ci' => 'required|unique:personas',
+            'nombre_completo' => 'required|string|max:100',
+            'apellido_paterno' => 'required|string|max:50',
+            'apellido_materno' => 'required|string|max:50',
+            'ci' => 'required|string|max:20|unique:personas,ci',
             'telefono' => 'required|regex:/^\+\d{7,15}$/|unique:personas',
             'genero' => 'required',
             'fecha_nacimiento' => 'required|date'
@@ -67,10 +67,10 @@ public function index(Request $request)
         $persona = Persona::findOrFail($id);
 
         $request->validate([
-            'nombre_completo'  => 'required',
-            'apellido_paterno' => 'required',
-            'apellido_materno' => 'required',
-            'ci'               => 'required|unique:personas,ci,' . $persona->id_persona . ',id_persona',
+            'nombre_completo'  => 'required|string|max:100',
+            'apellido_paterno' => 'required|string|max:50',
+            'apellido_materno' => 'required|string|max:50',
+            'ci'               => 'required|string|max:20|unique:personas,ci,' . $persona->id_persona . ',id_persona',
             'telefono'         => 'nullable|regex:/^\+\d{7,15}$/|unique:personas,telefono,' . $persona->id_persona . ',id_persona',
             'genero'           => 'required',
             'fecha_nacimiento' => 'required|date',

@@ -89,8 +89,10 @@ class AsistenciaService
             );
         }
 
+        $momento = $fechaHora ?? now();
+
         $vencida = Carbon::parse($ultimaMembresia->fecha_fin)->toDateString()
-                   < now()->toDateString();
+                   < $momento->toDateString();
 
         if ($vencida) {
             return $this->resultado(
@@ -116,7 +118,7 @@ class AsistenciaService
         $marcaDeHoy = Asistencia::withoutGlobalScope(SedeScope::class)
             ->where('id_cliente', $cliente->id_cliente)
             ->where('id_sede', $idSede)
-            ->whereDate('fecha_hora_entrada', now()->toDateString())
+            ->whereDate('fecha_hora_entrada', $momento->toDateString())
             ->latest('fecha_hora_entrada')
             ->first();
 
@@ -126,12 +128,13 @@ class AsistenciaService
 
         // Anti-duplicado por ventana de minutos (cubre además el caso borde
         // de dos marcaciones seguidas a ambos lados de la medianoche).
-        $desde = now()->subMinutes($ventana);
+        $desde = $momento->copy()->subMinutes($ventana);
 
         $marcaReciente = Asistencia::withoutGlobalScope(SedeScope::class)
             ->where('id_cliente', $cliente->id_cliente)
             ->where('id_sede', $idSede)
             ->where('fecha_hora_entrada', '>=', $desde)
+            ->where('fecha_hora_entrada', '<=', $momento)
             ->latest('fecha_hora_entrada')
             ->first();
 

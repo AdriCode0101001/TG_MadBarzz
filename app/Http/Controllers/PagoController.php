@@ -416,9 +416,11 @@ public function index(Request $request)
     {
         $cliente = Cliente::where('id_usuario', Auth::id())->first();
 
-        $pago = Pago::withoutGlobalScope(\App\Models\Scopes\SedeScope::class)->findOrFail($idPago);
+        abort_unless($cliente, 404);
 
-        abort_unless($cliente && (int) $pago->id_cliente === (int) $cliente->id_cliente, 403);
+        $pago = Pago::withoutGlobalScope(\App\Models\Scopes\SedeScope::class)
+            ->where('id_cliente', $cliente->id_cliente)
+            ->findOrFail($idPago);
         abort_unless($pago->imagen_qr && Storage::disk('privado')->exists($pago->imagen_qr), 404);
 
         return Storage::disk('privado')->response($pago->imagen_qr);
@@ -471,7 +473,7 @@ public function edit($id)
             // Métodos: solo Efectivo y QR (los históricos con transferencia no se tocan).
             'metodo_pago'   => 'required|in:efectivo,QR',
             'observaciones' => 'nullable|string',
-            'imagen_qr'     => 'nullable|image|mimes:jpeg,png,jpg|max:2048',
+            'imagen_qr'     => 'nullable|image|mimes:jpeg,png,jpg,webp|max:2048',
         ]);
 
         // Un pago ligado a una membresía no cambia de cliente ni de plan.
@@ -522,7 +524,8 @@ public function edit($id)
     {
         $this->authorize('delete', $pago);
 
-        DB::transaction(function () use ($pago) {
+        try {
+            DB::transaction(function () use ($pago) {
             if ($pago->id_membresia_cliente) {
                 $membresiaCliente = MembresiaCliente::find($pago->id_membresia_cliente);
 
@@ -531,6 +534,14 @@ public function edit($id)
                     $esElPagoInicial = $primerPago && $primerPago->id_pago === $pago->id_pago;
 
                     if ($esElPagoInicial) {
+                        $hayPagoDeSaldo = $membresiaCliente->pagos()
+                            ->where('id_pago', '!=', $pago->id_pago)
+                            ->exists();
+
+                        if ($hayPagoDeSaldo) {
+                            throw new \RuntimeException('saldo_primero');
+                        }
+
                         $membresiaCliente->update([
                             'estado'             => MembresiaCliente::ESTADO_PENDIENTE,
                             'saldo_pendiente'    => null,
@@ -551,7 +562,14 @@ public function edit($id)
             }
 
             $pago->delete();
-        });
+            });
+        } catch (\RuntimeException $e) {
+            if ($e->getMessage() === 'saldo_primero') {
+                return back()->with('error', 'Primero eliminá el pago del saldo. No se puede borrar el pago inicial mientras quede el segundo pago.');
+            }
+
+            throw $e;
+        }
 
         return redirect()->route('pagos.index')
             ->with('success', 'Pago eliminado correctamente.');
