@@ -46,6 +46,7 @@ class VencimientoPushTest extends TestCase
             'genero'           => 'masculino',
             'fecha_nacimiento' => '1990-01-01',
             'telegram_chat_id' => '888777666',
+            'telegram_verified_at' => now(),
         ]);
 
         $user = User::factory()->create([

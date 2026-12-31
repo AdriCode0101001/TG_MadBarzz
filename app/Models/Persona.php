@@ -22,6 +22,7 @@ class Persona extends Model
                 'ci',
                 'telefono',
                 'telegram_chat_id',
+                'telegram_verified_at',
                 'genero',
                 'fecha_nacimiento',
             ])
@@ -37,6 +38,18 @@ class Persona extends Model
     public $incrementing = true;
     protected $keyType = 'int';
 
+    protected function casts(): array
+    {
+        return [
+            'telegram_verified_at' => 'datetime',
+        ];
+    }
+
+    public function telegramVerificado(): bool
+    {
+        return filled($this->telegram_chat_id) && $this->telegram_verified_at !== null;
+    }
+
     protected $fillable = [
         'nombre_completo',
         'apellido_paterno',
@@ -44,6 +57,7 @@ class Persona extends Model
         'ci',
         'telefono',
         'telegram_chat_id',
+        'telegram_verified_at',
         'genero',
         'fecha_nacimiento',
     ];

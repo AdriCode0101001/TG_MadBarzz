@@ -42,7 +42,7 @@ class ClienteApiController extends Controller
             'email' => $request->user()->email,
             'dias_asistidos' => $result->dias_asistidos,
             'estado' => $result->estado,
-            'telegram' => $result->persona->telegram_chat_id ? 'vinculado' : 'no vinculado',
+            'telegram' => $result->persona?->telegramVerificado() ? 'vinculado' : 'no vinculado',
         ]);
     }
 

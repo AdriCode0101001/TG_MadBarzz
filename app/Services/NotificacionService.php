@@ -83,7 +83,9 @@ class NotificacionService
     {
         return match ($canal) {
             'email'    => $cliente->user?->email,
-            'telegram' => $cliente->persona?->telegram_chat_id ?? null,
+            'telegram' => $cliente->persona?->telegramVerificado()
+                ? $cliente->persona->telegram_chat_id
+                : null,
             'whatsapp' => $cliente->persona?->telefono ?? null,
             // El "destino" es el id_cliente: WebPushChannel busca ADENTRO
             // todas sus suscripciones (puede tener varias, o ninguna — en

@@ -9,6 +9,7 @@ use App\Models\Pago;
 use App\Models\QrPago;
 use App\Models\Rutina;
 use App\Services\CarnetService;
+use App\Services\TelegramVinculoService;
 use Carbon\Carbon;
 use Illuminate\Support\Facades\Auth;
 
@@ -29,7 +30,7 @@ class DashboardController extends Controller
     }
 
     // Dashboard para cliente
-    public function cliente(CarnetService $carnet)
+    public function cliente(CarnetService $carnet, TelegramVinculoService $telegram)
     {
         $cliente = Cliente::with(['membresias', 'persona', 'sede'])
             ->where('id_usuario', Auth::id())
@@ -57,7 +58,10 @@ class DashboardController extends Controller
 
         $qrCarnet = $cliente->qr_token ? $carnet->qrDataUri($cliente, 300) : null;
 
-        return view('dashboard.cliente', compact('cliente', 'membresia', 'asistencias', 'pagos', 'qrCarnet'));
+        $telegramPendiente = $cliente->persona ? $telegram->codigoPendiente($cliente->persona) : null;
+        $telegramEnlace = $telegramPendiente ? $telegram->enlaceInicio($telegramPendiente->codigo) : null;
+
+        return view('dashboard.cliente', compact('cliente', 'membresia', 'asistencias', 'pagos', 'qrCarnet', 'telegramPendiente', 'telegramEnlace'));
     }
 
     // Dashboard para entrenador

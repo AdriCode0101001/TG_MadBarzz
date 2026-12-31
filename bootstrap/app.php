@@ -39,6 +39,12 @@ return Application::configure(basePath: dirname(__DIR__))
             SecurityHeaders::class,
         ]);
 
+        // Telegram confirma el chat con un POST propio, sin cookie CSRF.
+        // La autenticidad la exige el secreto del webhook, no el token de sesión.
+        $middleware->validateCsrfTokens(except: [
+            'telegram/webhook',
+        ]);
+
         // Solo se confía en los proxies listados en config/trustedproxy.php
         // (por defecto, el túnel local). NUNCA '*': cualquiera podría falsear
         // su IP (saltándose el bloqueo de login) con X-Forwarded-For. Tampoco

@@ -229,16 +229,74 @@ class AsistenciaUnaPorDiaTest extends TestCase
              ->assertJsonFragment(['estado' => 'ok']);
 
         // Re-escaneo al minuto: también rechazado (una por día ya lo cubre),
-        // y la hora informada sigue siendo la de la marca real (08:00)
+        // y la hora informada sigue siendo la de la marca real (08:00).
+        // Aunque cae dentro de la ventana de minutos, el motivo es "ya marcó hoy".
         $this->enFecha('2030-06-10 08:01:00');
         $this->actingAs($operador)
              ->postJson('/asistencias-qr', ['qr_token' => $cliente->qr_token])
-             ->assertJsonFragment(['estado' => 'duplicado', 'hora' => '08:00']);
+             ->assertJsonFragment([
+                 'estado' => 'duplicado',
+                 'mensaje' => AsistenciaService::MENSAJE_YA_MARCO_HOY,
+                 'hora' => '08:00',
+             ]);
 
         $this->assertDatabaseCount('asistencias', 1);
     }
 
     // ── Fecha/hora en la respuesta del escáner QR ─────────────────────────────
+
+    public function test_agente_reintento_el_mismo_dia_dentro_de_la_ventana_informa_ya_marco_hoy(): void
+    {
+        $this->enFecha('2030-06-10 08:00:00');
+
+        $sede = $this->crearSede();
+        $this->crearAgentToken($sede);
+        $cliente = $this->crearCliente($sede);
+        $this->crearMembresia($cliente);
+
+        $this->postJson('/api/agente/asistencia', $this->payloadAgente($cliente, $sede), $this->headersAgente())
+             ->assertStatus(201);
+
+        $this->enFecha('2030-06-10 08:01:00');
+        $this->postJson('/api/agente/asistencia', $this->payloadAgente($cliente, $sede), $this->headersAgente())
+             ->assertStatus(409)
+             ->assertJsonFragment([
+                 'motivo' => AsistenciaService::YA_MARCO_HOY,
+                 'message' => AsistenciaService::MENSAJE_YA_MARCO_HOY,
+             ]);
+
+        $this->assertDatabaseCount('asistencias', 1);
+    }
+
+    public function test_el_cruce_de_medianoche_sigue_siendo_duplicado_por_ventana(): void
+    {
+        $this->enFecha('2030-06-10 23:58:00');
+
+        $sede = $this->crearSede();
+        $this->crearAgentToken($sede);
+        $cliente = $this->crearCliente($sede);
+        $this->crearMembresia($cliente);
+
+        $this->postJson('/api/agente/asistencia', $this->payloadAgente($cliente, $sede), $this->headersAgente())
+             ->assertStatus(201);
+
+        // Día calendario nuevo, pero dentro de la ventana de minutos: duplicado,
+        // no "ya marcó hoy", porque hoy todavía no hay marca.
+        $this->enFecha('2030-06-11 00:02:00');
+        $this->postJson('/api/agente/asistencia', $this->payloadAgente($cliente, $sede), $this->headersAgente())
+             ->assertStatus(409)
+             ->assertJsonMissing(['motivo' => AsistenciaService::YA_MARCO_HOY])
+             ->assertJsonFragment(['duplicado' => true]);
+
+        $this->assertDatabaseCount('asistencias', 1);
+
+        // Pasada la ventana, el día nuevo sí registra.
+        $this->enFecha('2030-06-11 00:10:00');
+        $this->postJson('/api/agente/asistencia', $this->payloadAgente($cliente, $sede), $this->headersAgente())
+             ->assertStatus(201);
+
+        $this->assertDatabaseCount('asistencias', 2);
+    }
 
     public function test_qr_rechazo_por_falta_de_membresia_no_informa_fecha(): void
     {

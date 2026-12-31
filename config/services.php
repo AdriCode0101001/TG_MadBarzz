@@ -45,8 +45,11 @@ return [
     // Crea un bot con @BotFather y copia el token aquí.
     // El cliente debe enviar /start al bot para registrar su chat_id.
     'telegram' => [
-        'bot_token'    => env('TELEGRAM_BOT_TOKEN'),
-        'bot_username' => env('TELEGRAM_BOT_USERNAME'),
+        'bot_token'      => env('TELEGRAM_BOT_TOKEN'),
+        'bot_username'   => env('TELEGRAM_BOT_USERNAME'),
+        // Secreto que Telegram reenvía en X-Telegram-Bot-Api-Secret-Token.
+        // Sin este valor el webhook rechaza cualquier actualización.
+        'webhook_secret' => env('TELEGRAM_WEBHOOK_SECRET'),
     ],
 
     // ── WhatsApp Cloud API — Meta (capa gratuita) ────────────────────────────

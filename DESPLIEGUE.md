@@ -57,7 +57,7 @@ pero aplicable a cualquier VPS). Marcá cada paso a medida que lo completás.
     `php artisan vapid:generar` (ver comentario en `.env.example`)
   - `TURNSTILE_SITE_KEY` y `TURNSTILE_SECRET_KEY` — sin ellas el login queda
     bloqueado (el formulario exige el CAPTCHA de Cloudflare Turnstile)
-  - `TELEGRAM_BOT_TOKEN` si se usa el canal de Telegram
+  - `TELEGRAM_BOT_TOKEN`, `TELEGRAM_BOT_USERNAME` y `TELEGRAM_WEBHOOK_SECRET` si se usa el canal de Telegram. El chat del cliente se confirma con `/start CODIGO`; después hay que registrar el webhook en `https://tudominio.com/telegram/webhook` con ese secreto (ver `.env.example`). Sin URL pública, usar `php artisan telegram:procesar` en lugar del webhook.
   - `NOTIF_CANALES` — canales de notificación activos (`email`, `telegram`,
     `whatsapp`, `push`)
   - `SESSION_SECURE_COOKIE=true` — **no está en `.env.example`, agregarla a

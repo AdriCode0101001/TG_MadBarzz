@@ -35,6 +35,7 @@ class NotificacionServiceCanalesTest extends TestCase
             'genero'           => 'masculino',
             'fecha_nacimiento' => '1990-01-01',
             'telegram_chat_id' => '999888777',
+            'telegram_verified_at' => now(),
         ]);
 
         $user = User::factory()->create([

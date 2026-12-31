@@ -30,6 +30,7 @@ use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\PromocionController;
 use App\Http\Controllers\QrPagoController;
 use App\Http\Controllers\RecepcionistaController;
+use App\Http\Controllers\TelegramWebhookController;
 use App\Http\Controllers\ReporteController;
 use App\Http\Controllers\RolController;
 use App\Http\Controllers\RutinaController;
@@ -86,6 +87,9 @@ Route::get('entrenadores/{entrenador}/foto', [EntrenadorController::class, 'foto
 // desde docs/BORRADOR_*.md — ver LegalController.
 Route::get('/privacidad', [LegalController::class, 'privacidad'])->name('legal.privacidad');
 Route::get('/terminos', [LegalController::class, 'terminos'])->name('legal.terminos');
+
+// Telegram confirma el chat del cliente. Sin sesión: la pide el bot, no el navegador.
+Route::post('/telegram/webhook', TelegramWebhookController::class)->name('telegram.webhook');
 
 // -----------------------------------------------------------------------
 // Redirects de compatibilidad: estas URLs eran de la home vieja o de la

@@ -115,6 +115,8 @@ class AsistenciaService
         // Regla: una sola asistencia por día calendario (hora local de la app)
         // en la sede. Caso informativo, no error. Se trae el registro (no solo
         // exists()) para poder informar A QUÉ HORA marcó (pantallas de agente/QR).
+        // Va ANTES de la ventana de minutos: si ya marcó hoy, el mensaje es
+        // "ya marcó hoy" aunque el segundo intento caiga dentro de esa ventana.
         $marcaDeHoy = Asistencia::withoutGlobalScope(SedeScope::class)
             ->where('id_cliente', $cliente->id_cliente)
             ->where('id_sede', $idSede)
@@ -126,8 +128,10 @@ class AsistenciaService
             return $this->resultado(self::YA_MARCO_HOY, self::MENSAJE_YA_MARCO_HOY, $ventana, $marcaDeHoy);
         }
 
-        // Anti-duplicado por ventana de minutos (cubre además el caso borde
-        // de dos marcaciones seguidas a ambos lados de la medianoche).
+        // Anti-duplicado por ventana de minutos. Solo llega acá si NO hay marca
+        // en el día calendario actual, así que cubre el cruce de medianoche:
+        // una marca a las 23:58 y otro intento a las 00:02 del día siguiente
+        // sigue siendo duplicado por la ventana, no "ya marcó hoy".
         $desde = $momento->copy()->subMinutes($ventana);
 
         $marcaReciente = Asistencia::withoutGlobalScope(SedeScope::class)

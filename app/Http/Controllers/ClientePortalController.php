@@ -8,7 +8,9 @@ use App\Models\CalendarioMusculo;
 use App\Models\Cliente;
 use App\Models\PushSubscription;
 use App\Models\Rutina;
+use App\Models\Persona;
 use App\Services\CarnetService;
+use App\Services\TelegramVinculoService;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -168,26 +170,30 @@ class ClientePortalController extends Controller
         return $pdf->download("carnet-madbarzz-{$slug}.pdf");
     }
 
-    public function vincularTelegram(Request $request): RedirectResponse
+    public function vincularTelegram(TelegramVinculoService $vinculos): RedirectResponse
     {
-        $request->validate([
-            'telegram_chat_id' => ['required', 'string', 'max:50', 'regex:/^-?\d+$/'],
-        ]);
-
         $cliente = Cliente::where('id_usuario', Auth::id())->first();
 
         if (! $cliente) {
             return back()->with('error', 'Perfil de cliente no encontrado.');
         }
 
-        DB::table('personas')
-            ->where('id_persona', $cliente->id_persona)
-            ->update(['telegram_chat_id' => $request->telegram_chat_id]);
+        if (! config('services.telegram.bot_token')) {
+            return back()->with('error', 'Telegram no está configurado. Pedí ayuda en recepción.');
+        }
 
-        return back()->with('success', 'Telegram vinculado correctamente. Ya recibirás notificaciones.');
+        $persona = Persona::find($cliente->id_persona);
+
+        if (! $persona) {
+            return back()->with('error', 'Perfil de cliente no encontrado.');
+        }
+
+        $codigo = $vinculos->generarCodigo($persona);
+
+        return back()->with('success', 'Código generado. Abrí Telegram, enviá /start '.$codigo.' al bot y volvé a esta pantalla.');
     }
 
-    public function desvincularTelegram(): RedirectResponse
+    public function desvincularTelegram(TelegramVinculoService $vinculos): RedirectResponse
     {
         $cliente = Cliente::where('id_usuario', Auth::id())->first();
 
@@ -195,9 +201,11 @@ class ClientePortalController extends Controller
             return back()->with('error', 'Perfil de cliente no encontrado.');
         }
 
-        DB::table('personas')
-            ->where('id_persona', $cliente->id_persona)
-            ->update(['telegram_chat_id' => null]);
+        $persona = Persona::find($cliente->id_persona);
+
+        if ($persona) {
+            $vinculos->desvincular($persona);
+        }
 
         return back()->with('success', 'Telegram desvinculado.');
     }

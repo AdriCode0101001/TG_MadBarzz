@@ -34,7 +34,8 @@ class RevisionMedioBajoTest extends TestCase
             ->get('/estadisticas')
             ->assertOk()
             ->assertHeader('X-Frame-Options', 'SAMEORIGIN')
-            ->assertHeader('X-Content-Type-Options', 'nosniff');
+            ->assertHeader('X-Content-Type-Options', 'nosniff')
+            ->assertHeader('Content-Security-Policy');
     }
 
     public function test_membresia_soft_deleted_no_aparece_en_la_relacion_del_cliente(): void

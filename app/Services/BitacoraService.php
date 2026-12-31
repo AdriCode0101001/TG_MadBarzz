@@ -117,6 +117,7 @@ class BitacoraService
         'ci' => 'CI',
         'telefono' => 'Teléfono',
         'telegram_chat_id' => 'Telegram (chat ID)',
+        'telegram_verified_at' => 'Telegram verificado el',
         'genero' => 'Género',
         'fecha_nacimiento' => 'Fecha de nacimiento',
         'terminos_aceptados_en' => 'Términos aceptados el',
